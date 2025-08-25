@@ -31,6 +31,10 @@ stages:
         npm ci
       displayName: 'Install dependencies (npm ci)'
 
+    - script: |
+        npm i -D ts-loader@^9 webpack@^5 webpack-cli@^5 typescript@~5.4.5 powerbi-visuals-api@5.3.0
+      displayName: 'Install build dev-deps (temporary)'
+
     # 3) Package visual (bash instead of cmd)
     - script: |
         rm -rf dist
