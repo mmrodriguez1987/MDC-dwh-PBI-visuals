@@ -1,0 +1,145 @@
+# =========================
+# Azure DevOps YAML Pipeline
+# Purpose: Build & package a Power BI custom visual (.pbiviz) on every merge to main
+# Output: Publishes the .pbiviz file as a downloadable build artifact
+# Author: You 🫶
+# =========================
+
+# --------
+# 1) TRIGGERS
+# --------
+# Run this pipeline automatically on pushes to the main branch.
+# If your default branch is "master", replace "main" with "master".
+trigger:
+  branches:
+    include:
+      - master
+
+# Disable PR validation builds for simplicity (you can enable if you want).
+pr: none
+
+# --------
+# 2) AGENT POOL
+# --------
+# Use the latest Microsoft-hosted Windows agent.
+# (pbiviz works cross-platform, but Windows is often easiest for devs coming from Power BI tooling.)
+pool:
+  vmImage: 'windows-latest'
+
+# --------
+# 3) VARIABLES
+# --------
+# artifactName: how the artifact will be named inside the build run.
+variables:
+  artifactName: 'pbiviz-artifact'
+
+# --------
+# 4) STAGES/JOBS
+# --------
+stages:
+- stage: Build
+  displayName: Build & Package PBIVIZ
+  jobs:
+  - job: build_visual
+    displayName: Build PBIVIZ
+    steps:
+
+    # ---- Step A: Install a specific Node.js version ----
+    # Power BI visuals typically build fine on Node 16/18.
+    # If your project requires another version, adjust 'versionSpec'.
+    - task: NodeTool@0
+      displayName: 'Use Node 18'
+      inputs:
+        versionSpec: '18.x'
+
+    # ---- Step B: (Optional) Speed up builds with npm cache ----
+    # We cache npm’s local cache directory, NOT node_modules.
+    # npm ci will always produce a clean, deterministic install from package-lock.json.
+    - task: Cache@2
+      displayName: 'Cache npm cache folder'
+      inputs:
+        key: 'npm | "$(Agent.OS)" | package-lock.json'
+        restoreKeys: |
+          npm | "$(Agent.OS)"
+        path: '$(Pipeline.Workspace)/.npm'
+      continueOnError: true  # Cache is a best-effort optimization.
+
+    # ---- Step C: Install project dependencies ----
+    # 1) Point npm to use the cached folder above.
+    # 2) Use 'npm ci' for clean, reproducible installs (requires package-lock.json).
+    - script: |
+        echo Setting npm cache path...
+        npm config set cache "$(Pipeline.Workspace)/.npm"
+        echo Installing dependencies with npm ci...
+        npm ci
+      displayName: 'Install dependencies (npm ci)'
+
+    # ---- Step D: Build/Package the visual ----
+    # We use npx with the on-the-fly package flag (-p) to avoid global installs.
+    # This downloads and runs powerbi-visuals-tools just for this step.
+    # 'pbiviz package' generates a .pbiviz file under the 'dist' folder.
+    - script: |
+        echo Cleaning output folder...
+        if exist dist rmdir /s /q dist
+        echo Packaging visual with pbiviz...
+        npx -p powerbi-visuals-tools pbiviz package
+      displayName: 'Package PBIVIZ (npx pbiviz package)'
+
+    # ---- Step E: Read version from pbiviz.json (optional but useful) ----
+    # Many visuals store semantic version under visual.version.
+    # We read it to:
+    #  - append to the build number (makes runs easy to identify)
+    #  - optionally use it to name the artifact file later
+    - powershell: |
+        Write-Host "Reading version from pbiviz.json..."
+        $json = Get-Content -Raw -Path ".\pbiviz.json" | ConvertFrom-Json
+        $ver  = $json.visual.version
+        if (-not $ver) {
+          Write-Host "No version found in pbiviz.json; defaulting to 0.0.0"
+          $ver = "0.0.0"
+        }
+        # Expose as pipeline variable
+        Write-Host "##vso[task.setvariable variable=visualVersion;isOutput=true]$ver"
+      name: readVersion
+      displayName: 'Read version from pbiviz.json'
+
+    # ---- Step F: (Optional) Rename the .pbiviz with the version ----
+    # If you want your artifact to include the version in the filename (e.g. MyVisual-1.2.3.pbiviz),
+    # uncomment this step AND set $visualName to your visual’s name.
+    # Otherwise, we’ll just publish whatever pbiviz produced.
+    # - powershell: |
+    #     $visualName = "MyVisual"  # TODO: change to your visual name
+    #     $ver = "$(readVersion.visualVersion)"
+    #     $pbivizFile = Get-ChildItem -Path dist -Filter *.pbiviz | Select-Object -First 1
+    #     if (-not $pbivizFile) { throw "No .pbiviz file found under dist" }
+    #     $newName = "$visualName-$ver.pbiviz"
+    #     Rename-Item -Path $pbivizFile.FullName -NewName $newName
+    #   displayName: 'Rename .pbiviz with version'
+    #   condition: succeeded()
+
+    # ---- Step G: Stage files to the artifact staging directory ----
+    # Copy the generated .pbiviz file(s) to $(Build.ArtifactStagingDirectory) so we can publish them.
+    - task: CopyFiles@2
+      displayName: 'Stage .pbiviz to artifact staging'
+      inputs:
+        SourceFolder: 'dist'
+        Contents: '**/*.pbiviz'
+        TargetFolder: '$(Build.ArtifactStagingDirectory)'
+
+    # ---- Step H: Publish the artifact ----
+    # This makes the .pbiviz downloadable from the build summary as "pbiviz-artifact".
+    - task: PublishBuildArtifacts@1
+      displayName: 'Publish Artifact (.pbiviz)'
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+        ArtifactName: '$(artifactName)'
+        publishLocation: 'Container'
+
+    # ---- Step I: (Optional) Append version to the build number ----
+    # Helps you see at a glance which version was produced by this run.
+    - powershell: |
+        $ver = "$(readVersion.visualVersion)"
+        Write-Host "Appending version to Build Number: $ver"
+        Write-Host "##vso[build.updatebuildnumber]$(Build.BuildNumber)-$ver"
+      displayName: 'Append version to Build Number'
+      condition: succeeded()
