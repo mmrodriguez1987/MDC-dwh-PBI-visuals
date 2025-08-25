@@ -11,9 +11,11 @@
 
 "use strict";
 
-import { IDateRange, DateRangeType } from "../settings";
+import { IDateRange, DateRangeType, SelectionMode } from "../settings";
 import { IUIManager } from "../interfaces/IUIManager";
+import { IDateHierarchySelection, DateHierarchyFormat, IDateHierarchyLevel } from "../interfaces/IDateHierarchyManager";
 import { DateRangeCalculator } from "../services/DateRangeCalculator";
+import { DateHierarchyManager } from "../services/DateHierarchyManager";
 import { DebugLogger } from "../services/DebugLogger";
 
 /**
@@ -24,9 +26,14 @@ import { DebugLogger } from "../services/DebugLogger";
 export class UIManager implements IUIManager {
     private container: HTMLElement;
     private dateRangeCalculator: DateRangeCalculator;
+    private hierarchyManager: DateHierarchyManager;
     private debugLogger: DebugLogger;
     
-    // UI Elements
+    // Current mode state
+    private currentMode: SelectionMode = SelectionMode.Range;
+    private currentHierarchyFormat: DateHierarchyFormat = DateHierarchyFormat.YearMonthDay;
+    
+    // UI Elements - Range Mode
     private dateRangeDisplay: HTMLElement | null = null;
     private debugPanel: HTMLElement | null = null;
     private rangeSelector: HTMLSelectElement | null = null;
@@ -36,6 +43,14 @@ export class UIManager implements IUIManager {
     private applyButton: HTMLButtonElement | null = null;
     private clearButton: HTMLButtonElement | null = null;
 
+    // UI Elements - Hierarchy Mode
+    private hierarchyContainer: HTMLElement | null = null;
+    private startHierarchyContainer: HTMLElement | null = null;
+    private endHierarchyContainer: HTMLElement | null = null;
+    private hierarchyApplyButton: HTMLButtonElement | null = null;
+    private hierarchyClearButton: HTMLButtonElement | null = null;
+    private currentHierarchySelection: IDateHierarchySelection | null = null;
+
     // Event handlers
     private onApplyFilter: ((dateRange: IDateRange) => void) | null = null;
     private onClearFilter: (() => void) | null = null;
@@ -43,10 +58,12 @@ export class UIManager implements IUIManager {
     constructor(
         container: HTMLElement,
         dateRangeCalculator: DateRangeCalculator,
+        hierarchyManager: DateHierarchyManager,
         debugLogger: DebugLogger
     ) {
         this.container = container;
         this.dateRangeCalculator = dateRangeCalculator;
+        this.hierarchyManager = hierarchyManager;
         this.debugLogger = debugLogger;
     }
 
@@ -569,6 +586,275 @@ export class UIManager implements IUIManager {
         } else {
             this.applyButton.disabled = false;
             this.debugLogger.logInfo("Custom date range validated successfully");
+        }
+    }
+
+    /**
+     * Switch between range and hierarchy selection modes
+     */
+    public switchSelectionMode(mode: SelectionMode): void {
+        this.currentMode = mode;
+        this.debugLogger.logInfo(`Switching to ${mode} mode`);
+
+        if (mode === SelectionMode.Range) {
+            this.debugLogger.logInfo("Activating range mode");
+            this.toggleHierarchyControls(false);
+            this.showRangeControls(true);
+        } else {
+            this.debugLogger.logInfo("Activating hierarchy mode");
+            this.showRangeControls(false);
+            this.createHierarchyUI();
+            this.toggleHierarchyControls(true);
+        }
+    }
+
+    /**
+     * Update the hierarchy UI with current selection
+     */
+    public updateHierarchyDisplay(selection: IDateHierarchySelection, format: DateHierarchyFormat): void {
+        this.currentHierarchySelection = selection;
+        this.currentHierarchyFormat = format;
+
+        if (this.hierarchyContainer) {
+            this.refreshHierarchyDisplay();
+        }
+    }
+
+    /**
+     * Show/hide hierarchy controls
+     */
+    public toggleHierarchyControls(show: boolean): void {
+        this.debugLogger.logInfo(`${show ? 'Showing' : 'Hiding'} hierarchy controls`);
+        if (this.hierarchyContainer) {
+            this.hierarchyContainer.style.display = show ? 'block' : 'none';
+            this.debugLogger.logInfo(`Hierarchy container ${show ? 'shown' : 'hidden'}`);
+        } else {
+            this.debugLogger.logWarning("Hierarchy container is null");
+        }
+    }
+
+    /**
+     * Show/hide range controls
+     */
+    private showRangeControls(show: boolean = true): void {
+        this.debugLogger.logInfo(`${show ? 'Showing' : 'Hiding'} range controls`);
+        const elements = [this.rangeSelector, this.customDateContainer, this.applyButton, this.clearButton];
+        elements.forEach((element, index) => {
+            if (element) {
+                element.style.display = show ? '' : 'none'; // Use '' instead of 'block' to preserve original display type
+                this.debugLogger.logInfo(`Range element ${index} ${show ? 'shown' : 'hidden'}`);
+            } else {
+                this.debugLogger.logWarning(`Range element ${index} is null`);
+            }
+        });
+    }
+
+    /**
+     * Create hierarchy-based UI
+     */
+    private createHierarchyUI(): void {
+        this.debugLogger.logInfo("Creating hierarchy UI");
+        if (this.hierarchyContainer) {
+            this.debugLogger.logInfo("Hierarchy container already exists");
+            return; // Already created
+        }
+
+        // Create main hierarchy container
+        this.hierarchyContainer = document.createElement('div');
+        this.hierarchyContainer.className = 'hierarchy-container';
+
+        // Create hierarchy section
+        const hierarchySection = document.createElement('div');
+        hierarchySection.className = 'hierarchy-section';
+
+        // Create title
+        const title = document.createElement('h4');
+        title.textContent = 'Date Hierarchy Selection';
+        hierarchySection.appendChild(title);
+
+        // Create hierarchy row
+        const hierarchyRow = document.createElement('div');
+        hierarchyRow.className = 'hierarchy-row';
+
+        // Create start date column
+        const startCol = document.createElement('div');
+        startCol.className = 'hierarchy-col';
+        const startLabel = document.createElement('label');
+        startLabel.textContent = 'Start Date:';
+        const startControls = document.createElement('div');
+        startControls.className = 'start-hierarchy-controls';
+        startCol.appendChild(startLabel);
+        startCol.appendChild(startControls);
+
+        // Create end date column
+        const endCol = document.createElement('div');
+        endCol.className = 'hierarchy-col';
+        const endLabel = document.createElement('label');
+        endLabel.textContent = 'End Date:';
+        const endControls = document.createElement('div');
+        endControls.className = 'end-hierarchy-controls';
+        endCol.appendChild(endLabel);
+        endCol.appendChild(endControls);
+
+        hierarchyRow.appendChild(startCol);
+        hierarchyRow.appendChild(endCol);
+        hierarchySection.appendChild(hierarchyRow);
+
+        // Create action buttons
+        const actionsDiv = document.createElement('div');
+        actionsDiv.className = 'hierarchy-actions';
+
+        const applyBtn = document.createElement('button');
+        applyBtn.className = 'hierarchy-apply-btn';
+        applyBtn.textContent = 'Apply Hierarchy Filter';
+
+        const clearBtn = document.createElement('button');
+        clearBtn.className = 'hierarchy-clear-btn';
+        clearBtn.textContent = 'Clear Filter';
+
+        actionsDiv.appendChild(applyBtn);
+        actionsDiv.appendChild(clearBtn);
+        hierarchySection.appendChild(actionsDiv);
+
+        this.hierarchyContainer.appendChild(hierarchySection);
+        this.container.appendChild(this.hierarchyContainer);
+
+        // Get references to controls
+        this.startHierarchyContainer = startControls;
+        this.endHierarchyContainer = endControls;
+        this.hierarchyApplyButton = applyBtn;
+        this.hierarchyClearButton = clearBtn;
+
+        // Setup event handlers for hierarchy controls
+        this.setupHierarchyEventHandlers();
+
+        // Initialize with current date hierarchy
+        this.initializeHierarchyControls();
+    }
+
+    /**
+     * Setup event handlers for hierarchy controls
+     */
+    private setupHierarchyEventHandlers(): void {
+        if (this.hierarchyApplyButton) {
+            this.hierarchyApplyButton.addEventListener('click', () => this.handleHierarchyApply());
+        }
+
+        if (this.hierarchyClearButton) {
+            this.hierarchyClearButton.addEventListener('click', () => this.handleClearFilter());
+        }
+    }
+
+    /**
+     * Initialize hierarchy controls with current date
+     */
+    private initializeHierarchyControls(): void {
+        const currentHierarchy = this.hierarchyManager.getCurrentDateHierarchy(this.currentHierarchyFormat);
+        
+        // Initialize start and end with current date
+        this.currentHierarchySelection = {
+            format: this.currentHierarchyFormat,
+            startHierarchy: [...currentHierarchy],
+            endHierarchy: [...currentHierarchy],
+            isValid: true
+        };
+
+        this.refreshHierarchyDisplay();
+    }
+
+    /**
+     * Refresh hierarchy display based on current selection
+     */
+    private refreshHierarchyDisplay(): void {
+        if (!this.currentHierarchySelection || !this.startHierarchyContainer || !this.endHierarchyContainer) {
+            return;
+        }
+
+        // Clear existing controls
+        while (this.startHierarchyContainer.firstChild) {
+            this.startHierarchyContainer.removeChild(this.startHierarchyContainer.firstChild);
+        }
+        while (this.endHierarchyContainer.firstChild) {
+            this.endHierarchyContainer.removeChild(this.endHierarchyContainer.firstChild);
+        }
+
+        // Create start hierarchy controls
+        this.createHierarchyLevelControls(this.startHierarchyContainer, this.currentHierarchySelection.startHierarchy, 'start');
+
+        // Create end hierarchy controls
+        this.createHierarchyLevelControls(this.endHierarchyContainer, this.currentHierarchySelection.endHierarchy, 'end');
+    }
+
+    /**
+     * Create controls for hierarchy levels
+     */
+    private createHierarchyLevelControls(container: HTMLElement, hierarchy: IDateHierarchyLevel[], prefix: string): void {
+        hierarchy.forEach((level, index) => {
+            const controlDiv = document.createElement('div');
+            controlDiv.className = 'hierarchy-level-control';
+
+            const label = document.createElement('label');
+            label.textContent = `${level.displayName}:`;
+            
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.value = level.value.toString();
+            input.className = `hierarchy-input ${prefix}-${level.level}`;
+            input.addEventListener('change', () => this.handleHierarchyLevelChange(prefix, index, parseInt(input.value)));
+
+            controlDiv.appendChild(label);
+            controlDiv.appendChild(input);
+            container.appendChild(controlDiv);
+        });
+    }
+
+    /**
+     * Handle hierarchy level value change
+     */
+    private handleHierarchyLevelChange(prefix: string, levelIndex: number, value: number): void {
+        if (!this.currentHierarchySelection) return;
+
+        if (prefix === 'start') {
+            this.currentHierarchySelection.startHierarchy[levelIndex].value = value;
+        } else {
+            this.currentHierarchySelection.endHierarchy[levelIndex].value = value;
+        }
+
+        // Validate selection
+        this.currentHierarchySelection.isValid = this.hierarchyManager.validateHierarchySelection(this.currentHierarchySelection);
+
+        // Enable/disable apply button based on validation
+        if (this.hierarchyApplyButton) {
+            this.hierarchyApplyButton.disabled = !this.currentHierarchySelection.isValid;
+        }
+    }
+
+    /**
+     * Handle hierarchy apply action
+     */
+    private handleHierarchyApply(): void {
+        if (!this.currentHierarchySelection || !this.currentHierarchySelection.isValid) {
+            this.debugLogger.logError("Invalid hierarchy selection");
+            return;
+        }
+
+        try {
+            // Convert hierarchy to date range
+            const { startDate, endDate } = this.hierarchyManager.convertHierarchyToDateRange(this.currentHierarchySelection);
+
+            const dateRange: IDateRange = {
+                startDate,
+                endDate,
+                type: DateRangeType.Custom
+            };
+
+            if (this.onApplyFilter) {
+                this.onApplyFilter(dateRange);
+            }
+
+            this.debugLogger.logInfo("Hierarchy filter applied successfully");
+        } catch (error) {
+            this.debugLogger.logError(`Failed to apply hierarchy filter: ${error}`);
         }
     }
 }

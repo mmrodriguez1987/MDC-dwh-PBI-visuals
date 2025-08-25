@@ -33,10 +33,12 @@ import VisualConstructorOptions = powerbi.extensibility.visual.VisualConstructor
 import VisualUpdateOptions = powerbi.extensibility.visual.VisualUpdateOptions;
 import IVisual = powerbi.extensibility.visual.IVisual;
 
-import { VisualFormattingSettingsModel, DateRangeType, IDateRange } from "./settings";
+import { VisualFormattingSettingsModel, DateRangeType, IDateRange, SelectionMode } from "./settings";
+import { DateHierarchyFormat } from "./interfaces/IDateHierarchyManager";
 
 // Service imports
 import { DateRangeCalculator } from "./services/DateRangeCalculator";
+import { DateHierarchyManager } from "./services/DateHierarchyManager";
 import { FilterManager } from "./services/FilterManager";
 import { UIManager } from "./services/UIManager";
 import { DebugLogger } from "./services/DebugLogger";
@@ -55,6 +57,7 @@ export class Visual implements IVisual {
 
     // Services (Dependency Injection)
     private dateRangeCalculator: DateRangeCalculator;
+    private hierarchyManager: DateHierarchyManager;
     private filterManager: FilterManager;
     private uiManager: UIManager;
     private debugLogger: DebugLogger;
@@ -71,12 +74,16 @@ export class Visual implements IVisual {
             this.target = options.element;
             this.host = options.host;
             this.formattingSettingsService = new FormattingSettingsService();
+            
+            // Initialize formatting settings with defaults
+            this.formattingSettings = new VisualFormattingSettingsModel();
 
             // Initialize services (Dependency Injection)
             this.debugLogger = new DebugLogger();
             this.dateRangeCalculator = new DateRangeCalculator();
+            this.hierarchyManager = new DateHierarchyManager(this.debugLogger);
             this.filterManager = new FilterManager();
-            this.uiManager = new UIManager(this.target, this.dateRangeCalculator, this.debugLogger);
+            this.uiManager = new UIManager(this.target, this.dateRangeCalculator, this.hierarchyManager, this.debugLogger);
 
             // Set up UI event handlers
             this.setupUIEventHandlers();
@@ -127,7 +134,20 @@ export class Visual implements IVisual {
      * This method is called once every time we open properties pane or when the user edit any format property
      */
     public getFormattingModel(): powerbi.visuals.FormattingModel {
-        return this.formattingSettingsService.buildFormattingModel(this.formattingSettings);
+        try {
+            console.log("getFormattingModel called", this.formattingSettings);
+            // Set visibility conditions before building the model
+            if (this.formattingSettings) {
+                this.formattingSettings.dateSlicerSettings.setVisibility();
+            }
+            const model = this.formattingSettingsService.buildFormattingModel(this.formattingSettings);
+            console.log("Built formatting model:", model);
+            return model;
+        } catch (error) {
+            console.error("Error in getFormattingModel:", error);
+            this.debugLogger.logError(`Error in getFormattingModel: ${error}`);
+            return this.formattingSettingsService.buildFormattingModel(new VisualFormattingSettingsModel());
+        }
     }
 
     /**
@@ -191,9 +211,30 @@ export class Visual implements IVisual {
      */
     private applySettings(): void {
         try {
-            if (!this.formattingSettings) return;
+            if (!this.formattingSettings) {
+                console.log("No formatting settings available");
+                return;
+            }
 
             const settings = this.formattingSettings.dateSlicerSettings;
+            
+            // Debug: Log current settings
+            this.formattingSettings.logSettings();
+            
+            // Set visibility conditions for settings
+            settings.setVisibility();
+            
+            // Handle selection mode changes
+            const selectionMode = settings.selectionMode.value.value as SelectionMode;
+            this.debugLogger.logInfo(`Current selection mode: ${selectionMode}`);
+            this.uiManager.switchSelectionMode(selectionMode);
+            
+            // Update hierarchy format if in hierarchy mode
+            if (selectionMode === SelectionMode.Hierarchy) {
+                const hierarchyFormat = settings.hierarchyFormat.value.value as DateHierarchyFormat;
+                this.debugLogger.logInfo(`Setting hierarchy format: ${hierarchyFormat}`);
+                this.hierarchyManager.setHierarchyFormat(hierarchyFormat);
+            }
             
             // Apply visual styles
             this.uiManager.applyStyles(

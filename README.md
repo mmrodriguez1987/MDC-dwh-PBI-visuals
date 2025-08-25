@@ -1,6 +1,8 @@
 # Power BI Date Range Slicer
 
-[![Power BI API](https://img.shields.io/badge/Power%20BI%20API-5.3.0-blue.svg)](https://www.npmjs.com/package/powerbi-visuals-api)[![TypeScript](https://img.shields.io/badge/TypeScript-5.5.4-blue.svg)](https://www.typescriptlang.org/)[![D3.js](https://img.shields.io/badge/D3.js-7.9.0-orange.svg)](https://d3js.org/)[![License](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)[![Node.js](https://img.shields.io/badge/Node.js-14%2B-green.svg)](https://nodejs.org/)[![ESLint](https://img.shields.io/badge/ESLint-9.11.1-4B32C3.svg)](https://eslint.org/)[![Power BI Visuals Tools](https://img.shields.io/badge/pbiviz-6.1.3-yellow.svg)](https://www.npmjs.com/package/powerbi-visuals-tools)![Power BI](https://img.shields.io/badge/Power%20BI-Compatible-FFD700.svg)![Responsive](https://img.shields.io/badge/Design-Responsive-brightgreen.svg)![Accessibility](https://img.shields.io/badge/Accessibility-WCAG%202.1-blue.svg)![SOLID](https://img.shields.io/badge/Architecture-SOLID-purple.svg)
+[![Power BI API](https://img.shields.io/badge/Power%20BI%20API-5.3.0-blue.svg)](https://www.npmjs.com/package/powerbi-visuals-api) [![TypeScript](https://img.shields.io/badge/TypeScript-5.5.4-blue.svg)](https://www.typescriptlang.org/) [![D3.js](https://img.shields.io/badge/D3.js-7.9.0-orange.svg)](https://d3js.org/) [![License](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT) [![Node.js](https://img.shields.io/badge/Node.js-14%2B-green.svg)](https://nodejs.org/) [![ESLint](https://img.shields.io/badge/ESLint-9.11.1-4B32C3.svg)](https://eslint.org/) [![Power BI Visuals Tools](https://img.shields.io/badge/pbiviz-6.1.3-yellow.svg)](https://www.npmjs.com/package/powerbi-visuals-tools)
+
+![Power BI](https://img.shields.io/badge/Power%20BI-Compatible-FFD700.svg) ![Responsive](https://img.shields.io/badge/Design-Responsive-brightgreen.svg) ![Accessibility](https://img.shields.io/badge/Accessibility-WCAG%202.1-blue.svg) ![SOLID](https://img.shields.io/badge/Architecture-SOLID-purple.svg)
 
 A comprehensive and customizable date range slicer for Power BI that provides intuitive date filtering capabilities with predefined ranges and custom date selection options.
 
@@ -8,7 +10,7 @@ A comprehensive and customizable date range slicer for Power BI that provides in
 
 ### Problem Statement
 
-Power BI's built-in date slicers often lack the flexibility and user-friendliness needed for common business scenarios. Users frequently need to filter data by common time periods like "Last 7 Days", "Last 30 Days", or "Last 90 Days", but the standard date slicer requires manual date selection each time. Additionally, there's no easy way to:
+Power BI's built-in date slicers often lack the flexibility and user-friendliness needed for common business scenarios. Users frequently need to filter data by common time periods like "Last 2 Days","Last 7 Days", "Last 30 Days", or "Last 90 Days", but the standard date slicer requires manual date selection each time. Additionally, there's no easy way to:
 
 - Quickly switch between common date ranges
 - See the currently selected date range at a glance
