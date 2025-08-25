@@ -1,16 +1,16 @@
 # ============================================
-# Azure DevOps Pipeline (simple version)
-# Goal: build & package a Power BI custom visual on every push to main
-# Result: publish the .pbiviz as a build artifact
+# Azure DevOps Pipeline (Ubuntu, simple)
+# Build & package a Power BI custom visual on every push to main
+# Publishes the .pbiviz as an artifact
 # ============================================
 
 trigger:
   branches:
     include:
-      - main
+      - master
 
 pool:
-  vmImage: 'windows-latest'
+  vmImage: 'ubuntu-latest'   # <- Linux agent
 
 stages:
 - stage: Build
@@ -20,58 +20,43 @@ stages:
     displayName: Build PBIVIZ
     steps:
 
-    # 1) Use Node 18
+    # 1) Node 18
     - task: NodeTool@0
       displayName: 'Use Node 18'
       inputs:
         versionSpec: '18.x'
 
-    # 2) Clean, reproducible install from package-lock.json
+    # 2) Install deps (clean & reproducible)
     - script: |
         npm ci
       displayName: 'Install dependencies (npm ci)'
 
-    # 3) QUICK PATCH: ensure build dev-deps exist in CI
-    #    (Best practice is to add these to your repo and commit the lockfile.
-    #     This step is a safety net so the build doesn't fail.)
+    # 3) Package visual (bash instead of cmd)
     - script: |
-        npm i -D ts-loader@^9 webpack@^5 webpack-cli@^5 typescript@~5.4.5
-        # Ensure API matches pbiviz.json (adjust if your apiVersion differs)
-        npm i -D powerbi-visuals-api@5.3.0
-      displayName: 'Install required build dev-deps (ts-loader, webpack, TS, API)'
-
-    # 4) Package the visual (.pbiviz will be generated in dist)
-    - script: |
-        if exist dist rmdir /s /q dist
+        rm -rf dist
         npx -p powerbi-visuals-tools@6.1.3 pbiviz package
       displayName: 'Package PBIVIZ'
 
-    # 5) Read name/version from pbiviz.json and rename file to Name-x.y.z.pbiviz
-    - powershell: |
-        Write-Host "Reading name and version from pbiviz.json..."
-        $pb = Get-Content -Raw -Path ".\pbiviz.json" | ConvertFrom-Json
-
-        $rawName = $pb.visual.displayName
-        if (-not $rawName) { $rawName = $pb.visual.name }
-        if (-not $rawName) { $rawName = "PowerBIVisual" }
-
-        $ver = $pb.visual.version
-        if (-not $ver) { $ver = "0.0.0" }
-
-        $safeName = ($rawName -replace '[^A-Za-z0-9._-]', '-')
-
-        $pbiviz = Get-ChildItem -Path dist -Filter *.pbiviz | Select-Object -First 1
-        if (-not $pbiviz) { throw "No .pbiviz file found under dist" }
-
-        $newFile = "$safeName-$ver.pbiviz"
-        Rename-Item -Path $pbiviz.FullName -NewName $newFile
-
-        Write-Host "##vso[task.setvariable variable=visualVersion]$ver"
-        Write-Host "##vso[task.setvariable variable=pbivizFileName]$newFile"
-        Write-Host "Renamed to: $newFile"
+    # 4) Read name/version from pbiviz.json and rename file via Node (cross-platform)
+    - script: |
+        node - <<'NODE'
+        const fs = require('fs'), path = require('path');
+        const pb = JSON.parse(fs.readFileSync('./pbiviz.json','utf8'));
+        const nameRaw = pb?.visual?.displayName || pb?.visual?.name || 'PowerBIVisual';
+        const ver = pb?.visual?.version || '0.0.0';
+        const safe = nameRaw.replace(/[^A-Za-z0-9._-]/g,'-');
+        const dist = 'dist';
+        const files = fs.readdirSync(dist).filter(f => f.endsWith('.pbiviz'));
+        if (!files.length) { throw new Error('No .pbiviz in dist'); }
+        const oldPath = path.join(dist, files[0]);
+        const newName = `${safe}-${ver}.pbiviz`;
+        fs.renameSync(oldPath, path.join(dist, newName));
+        console.log(`##vso[task.setvariable variable=visualVersion]${ver}`);
+        console.log(`Renamed to: ${newName}`);
+        NODE
       displayName: 'Name & Version from pbiviz.json'
 
-    # 6) Publish artifact
+    # 5) Publish artifact
     - task: CopyFiles@2
       displayName: 'Stage artifact'
       inputs:
@@ -86,8 +71,7 @@ stages:
         ArtifactName: 'pbiviz-artifact'
         publishLocation: 'Container'
 
-    # 7) Append version to the build number (nice-to-have in UI)
-    - powershell: |
-        $ver = "$(visualVersion)"
-        Write-Host "##vso[build.updatebuildnumber]$(Build.BuildNumber)-$ver"
+    # 6) Append version to build number (for visibility)
+    - script: |
+        echo "##vso[build.updatebuildnumber]$(Build.BuildNumber)-$(visualVersion)"
       displayName: 'Append version to Build Number'
