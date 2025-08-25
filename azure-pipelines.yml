@@ -4,17 +4,14 @@
 # Result: publish the .pbiviz as a build artifact
 # ============================================
 
-# Run on pushes to main (change to master if needed)
 trigger:
   branches:
     include:
-      - master
+      - main
 
-# Use a Microsoft-hosted Windows agent
 pool:
   vmImage: 'windows-latest'
 
-# Single stage, single job, minimal steps
 stages:
 - stage: Build
   displayName: Build & Package PBIVIZ
@@ -23,29 +20,37 @@ stages:
     displayName: Build PBIVIZ
     steps:
 
-    # 1) Use Node 18 (adjust if your project needs a different version)
+    # 1) Use Node 18
     - task: NodeTool@0
       displayName: 'Use Node 18'
       inputs:
         versionSpec: '18.x'
 
-    # 2) Install dependencies in a clean, reproducible way
+    # 2) Clean, reproducible install from package-lock.json
     - script: |
         npm ci
       displayName: 'Install dependencies (npm ci)'
 
-    # 3) Package the visual (.pbiviz will be generated in the dist folder)
+    # 3) QUICK PATCH: ensure build dev-deps exist in CI
+    #    (Best practice is to add these to your repo and commit the lockfile.
+    #     This step is a safety net so the build doesn't fail.)
+    - script: |
+        npm i -D ts-loader@^9 webpack@^5 webpack-cli@^5 typescript@~5.4.5
+        # Ensure API matches pbiviz.json (adjust if your apiVersion differs)
+        npm i -D powerbi-visuals-api@5.3.0
+      displayName: 'Install required build dev-deps (ts-loader, webpack, TS, API)'
+
+    # 4) Package the visual (.pbiviz will be generated in dist)
     - script: |
         if exist dist rmdir /s /q dist
         npx -p powerbi-visuals-tools@6.1.3 pbiviz package
       displayName: 'Package PBIVIZ'
 
-    # 4) Read name and version from pbiviz.json and rename the file to Name-x.y.z.pbiviz
+    # 5) Read name/version from pbiviz.json and rename file to Name-x.y.z.pbiviz
     - powershell: |
         Write-Host "Reading name and version from pbiviz.json..."
         $pb = Get-Content -Raw -Path ".\pbiviz.json" | ConvertFrom-Json
 
-        # Prefer visual.displayName for nicer filenames; fall back to visual.name
         $rawName = $pb.visual.displayName
         if (-not $rawName) { $rawName = $pb.visual.name }
         if (-not $rawName) { $rawName = "PowerBIVisual" }
@@ -53,24 +58,20 @@ stages:
         $ver = $pb.visual.version
         if (-not $ver) { $ver = "0.0.0" }
 
-        # Sanitize filename: replace invalid characters with '-'
         $safeName = ($rawName -replace '[^A-Za-z0-9._-]', '-')
 
-        # Find the generated .pbiviz (first one in dist)
         $pbiviz = Get-ChildItem -Path dist -Filter *.pbiviz | Select-Object -First 1
         if (-not $pbiviz) { throw "No .pbiviz file found under dist" }
 
         $newFile = "$safeName-$ver.pbiviz"
         Rename-Item -Path $pbiviz.FullName -NewName $newFile
 
-        # Expose version and new filename (used below)
         Write-Host "##vso[task.setvariable variable=visualVersion]$ver"
         Write-Host "##vso[task.setvariable variable=pbivizFileName]$newFile"
-
         Write-Host "Renamed to: $newFile"
       displayName: 'Name & Version from pbiviz.json'
 
-    # 5) Publish the renamed .pbiviz as a build artifact
+    # 6) Publish artifact
     - task: CopyFiles@2
       displayName: 'Stage artifact'
       inputs:
@@ -85,7 +86,7 @@ stages:
         ArtifactName: 'pbiviz-artifact'
         publishLocation: 'Container'
 
-    # 6) Append x.y.z to the build number (just for easier tracking in DevOps UI)
+    # 7) Append version to the build number (nice-to-have in UI)
     - powershell: |
         $ver = "$(visualVersion)"
         Write-Host "##vso[build.updatebuildnumber]$(Build.BuildNumber)-$ver"
