@@ -32,6 +32,8 @@ import "./../style/visual.less";
 import VisualConstructorOptions = powerbi.extensibility.visual.VisualConstructorOptions;
 import VisualUpdateOptions = powerbi.extensibility.visual.VisualUpdateOptions;
 import IVisual = powerbi.extensibility.visual.IVisual;
+import IVisualHost = powerbi.extensibility.visual.IVisualHost;
+import FormattingModel = powerbi.visuals.FormattingModel;
 
 import { VisualFormattingSettingsModel, DateRangeType, IDateRange, SelectionMode } from "./settings";
 import { DateHierarchyFormat } from "./interfaces/IDateHierarchyManager";
@@ -100,25 +102,66 @@ export class Visual implements IVisual {
      */
     public update(options: VisualUpdateOptions) {
         try {
+            console.log("Visual.update called", options);
+            console.log("Update type:", options.type);
+            console.log("DataViews:", options.dataViews);
+            
             this.debugLogger.logInfo("Visual update started");
+
+            // Store previous settings for comparison
+            const previousSettings = this.formattingSettings ? 
+                JSON.stringify({
+                    selectionMode: this.formattingSettings.dateSlicer.selectionMode.value,
+                    hierarchyFormat: this.formattingSettings.dateSlicer.hierarchyFormat.value,
+                    defaultRange: this.formattingSettings.dateSlicer.defaultRange.value,
+                    debugMode: this.formattingSettings.dateSlicer.debugMode.value,
+                    primaryColor: this.formattingSettings.dateSlicer.primaryColor.value,
+                    secondaryColor: this.formattingSettings.dateSlicer.secondaryColor.value,
+                    fontSize: this.formattingSettings.dateSlicer.fontSize.value
+                }) : null;
 
             // Update formatting settings
             this.updateFormattingSettings(options);
+
+            // Check if settings actually changed
+            if (this.formattingSettings && previousSettings) {
+                const currentSettings = JSON.stringify({
+                    selectionMode: this.formattingSettings.dateSlicer.selectionMode.value,
+                    hierarchyFormat: this.formattingSettings.dateSlicer.hierarchyFormat.value,
+                    defaultRange: this.formattingSettings.dateSlicer.defaultRange.value,
+                    debugMode: this.formattingSettings.dateSlicer.debugMode.value,
+                    primaryColor: this.formattingSettings.dateSlicer.primaryColor.value,
+                    secondaryColor: this.formattingSettings.dateSlicer.secondaryColor.value,
+                    fontSize: this.formattingSettings.dateSlicer.fontSize.value
+                });
+                
+                if (currentSettings !== previousSettings) {
+                    console.log("🔧 SETTINGS CHANGED!");
+                    console.log("Previous:", JSON.parse(previousSettings));
+                    console.log("Current:", JSON.parse(currentSettings));
+                } else {
+                    console.log("Settings unchanged, using cached values");
+                }
+            }
 
             // Check for date column availability
             this.checkDateColumnAvailability(options);
 
             // Initialize UI if not already done
             if (!this.isInitialized) {
+                console.log("Initializing UI for the first time");
                 this.initializeUI();
+                this.setupUIEventHandlers();
                 this.isInitialized = true;
             }
 
-            // Apply current settings to UI
+            // Apply current settings to UI (always apply to handle changes)
+            console.log("Applying current settings to UI");
             this.applySettings();
 
             // Set default date range if none is set
             if (!this.currentDateRange) {
+                console.log("Setting default date range");
                 this.setDefaultDateRange();
             }
 
@@ -133,20 +176,59 @@ export class Visual implements IVisual {
      * Returns properties pane formatting model content hierarchies, properties and latest formatting values
      * This method is called once every time we open properties pane or when the user edit any format property
      */
-    public getFormattingModel(): powerbi.visuals.FormattingModel {
+    public getFormattingModel(): FormattingModel {
         try {
-            console.log("getFormattingModel called", this.formattingSettings);
-            // Set visibility conditions before building the model
-            if (this.formattingSettings) {
-                this.formattingSettings.dateSlicerSettings.setVisibility();
+            console.log("🎨 getFormattingModel called at", new Date().toLocaleTimeString());
+            console.log("Current formattingSettings:", this.formattingSettings);
+            
+            // Ensure we have valid formatting settings
+            if (!this.formattingSettings) {
+                console.log("No formatting settings, creating default");
+                this.formattingSettings = new VisualFormattingSettingsModel();
             }
+            
+            // Log current settings values before building model
+            console.log("Settings before building model:", {
+                selectionMode: this.formattingSettings.dateSlicer.selectionMode.value,
+                hierarchyFormat: this.formattingSettings.dateSlicer.hierarchyFormat.value,
+                defaultRange: this.formattingSettings.dateSlicer.defaultRange.value,
+                debugMode: this.formattingSettings.dateSlicer.debugMode.value,
+                primaryColor: this.formattingSettings.dateSlicer.primaryColor.value,
+                secondaryColor: this.formattingSettings.dateSlicer.secondaryColor.value,
+                fontSize: this.formattingSettings.dateSlicer.fontSize.value
+            });
+            
+            // Set visibility conditions before building the model
+            this.formattingSettings.dateSlicer.setVisibility();
+            
             const model = this.formattingSettingsService.buildFormattingModel(this.formattingSettings);
             console.log("Built formatting model:", model);
+            console.log("Model cards:", model?.cards?.length || 0);
+            
+            // Validate that the model has the expected structure
+            if (!model || !model.cards || model.cards.length === 0) {
+                console.warn("Generated formatting model appears to be empty");
+                
+                // Create a fallback model
+                const fallbackSettings = new VisualFormattingSettingsModel();
+                const fallbackModel = this.formattingSettingsService.buildFormattingModel(fallbackSettings);
+                console.log("Using fallback model:", fallbackModel);
+                return fallbackModel;
+            }
+            
             return model;
         } catch (error) {
             console.error("Error in getFormattingModel:", error);
             this.debugLogger.logError(`Error in getFormattingModel: ${error}`);
-            return this.formattingSettingsService.buildFormattingModel(new VisualFormattingSettingsModel());
+            
+            // Return a minimal working model
+            try {
+                const fallbackSettings = new VisualFormattingSettingsModel();
+                return this.formattingSettingsService.buildFormattingModel(fallbackSettings);
+            } catch (fallbackError) {
+                console.error("Even fallback failed:", fallbackError);
+                return { cards: [] } as FormattingModel;
+            }
         }
     }
 
@@ -156,12 +238,92 @@ export class Visual implements IVisual {
      */
     private updateFormattingSettings(options: VisualUpdateOptions): void {
         try {
+            console.log("updateFormattingSettings called");
+            console.log("DataViews available:", options.dataViews?.length || 0);
+            
             if (options.dataViews && options.dataViews[0]) {
-                this.formattingSettings = this.formattingSettingsService.populateFormattingSettingsModel(
-                    VisualFormattingSettingsModel, 
-                    options.dataViews[0]
-                );
+                console.log("Using dataView to populate settings");
+                console.log("DataView metadata:", options.dataViews[0].metadata);
+                console.log("DataView objects:", options.dataViews[0].metadata?.objects);
+                
+                // Try FormattingSettingsService first
+                try {
+                    this.formattingSettings = this.formattingSettingsService.populateFormattingSettingsModel(
+                        VisualFormattingSettingsModel, 
+                        options.dataViews[0]
+                    );
+                    console.log("✅ FormattingSettingsService populated settings successfully");
+                } catch (error) {
+                    console.warn("❌ FormattingSettingsService failed, using fallback:", error);
+                    
+                    // Fallback: manually extract settings from dataView.metadata.objects
+                    this.formattingSettings = new VisualFormattingSettingsModel();
+                    const objects = options.dataViews[0].metadata?.objects;
+                    
+                    if (objects && objects.dateSlicer) {
+                        const settings = objects.dateSlicer;
+                        console.log("📦 Found dateSlicer objects:", settings);
+                        
+                        // Manually populate settings from objects
+                        if (settings.selectionMode && typeof settings.selectionMode === 'string') {
+                            this.formattingSettings.dateSlicer.selectionMode.value = {
+                                displayName: settings.selectionMode === "range" ? "Date Range" : "Date Hierarchy",
+                                value: settings.selectionMode as "range" | "hierarchy"
+                            };
+                            console.log("Set selectionMode:", settings.selectionMode);
+                        }
+                        
+                        if (settings.defaultRange && typeof settings.defaultRange === 'string') {
+                            const rangeMap: Record<string, string> = {
+                                "last2days": "Last 2 Days",
+                                "last7days": "Last 7 Days", 
+                                "last30days": "Last 30 Days",
+                                "last90days": "Last 90 Days",
+                                "custom": "Custom"
+                            };
+                            this.formattingSettings.dateSlicer.defaultRange.value = {
+                                displayName: rangeMap[settings.defaultRange] || "Last 7 Days",
+                                value: settings.defaultRange as "last2days" | "last7days" | "last30days" | "last90days" | "custom"
+                            };
+                            console.log("Set defaultRange:", settings.defaultRange);
+                        }
+                        
+                        if (settings.debugMode !== undefined && typeof settings.debugMode === 'boolean') {
+                            this.formattingSettings.dateSlicer.debugMode.value = settings.debugMode;
+                            console.log("Set debugMode:", settings.debugMode);
+                        }
+                        
+                        if (settings.primaryColor && typeof settings.primaryColor === 'string') {
+                            this.formattingSettings.dateSlicer.primaryColor.value = { value: settings.primaryColor };
+                            console.log("Set primaryColor:", settings.primaryColor);
+                        }
+                        
+                        if (settings.secondaryColor && typeof settings.secondaryColor === 'string') {
+                            this.formattingSettings.dateSlicer.secondaryColor.value = { value: settings.secondaryColor };
+                            console.log("Set secondaryColor:", settings.secondaryColor);
+                        }
+                        
+                        if (settings.fontSize !== undefined && typeof settings.fontSize === 'number') {
+                            this.formattingSettings.dateSlicer.fontSize.value = settings.fontSize;
+                            console.log("Set fontSize:", settings.fontSize);
+                        }
+                    } else {
+                        console.log("No dateSlicer objects found in metadata");
+                    }
+                }
+                
+                console.log("Final settings populated:", {
+                    selectionMode: this.formattingSettings.dateSlicer.selectionMode.value,
+                    hierarchyFormat: this.formattingSettings.dateSlicer.hierarchyFormat.value,
+                    defaultRange: this.formattingSettings.dateSlicer.defaultRange.value,
+                    debugMode: this.formattingSettings.dateSlicer.debugMode.value,
+                    primaryColor: this.formattingSettings.dateSlicer.primaryColor.value,
+                    secondaryColor: this.formattingSettings.dateSlicer.secondaryColor.value,
+                    fontSize: this.formattingSettings.dateSlicer.fontSize.value
+                });
+                
             } else {
+                console.log("No dataView available, using default settings");
                 // Use default settings if no data view
                 this.formattingSettings = new VisualFormattingSettingsModel();
             }
@@ -169,6 +331,7 @@ export class Visual implements IVisual {
             this.debugLogger.logInfo("Formatting settings updated");
         } catch (error) {
             this.debugLogger.logError(`Error updating formatting settings: ${error}`);
+            console.error("Error updating formatting settings:", error);
         }
     }
 
@@ -216,27 +379,52 @@ export class Visual implements IVisual {
                 return;
             }
 
-            const settings = this.formattingSettings.dateSlicerSettings;
+            const settings = this.formattingSettings.dateSlicer;
             
-            // Debug: Log current settings
+            // Debug: Log current settings with detailed values
+            console.log("Applying settings:", {
+                selectionMode: settings.selectionMode.value,
+                hierarchyFormat: settings.hierarchyFormat.value,
+                defaultRange: settings.defaultRange.value,
+                debugMode: settings.debugMode.value,
+                primaryColor: settings.primaryColor.value,
+                secondaryColor: settings.secondaryColor.value,
+                fontSize: settings.fontSize.value
+            });
+            
             this.formattingSettings.logSettings();
             
             // Set visibility conditions for settings
             settings.setVisibility();
             
             // Handle selection mode changes
+            console.log("DEBUG: Full selectionMode object:", settings.selectionMode);
+            console.log("DEBUG: selectionMode.value:", settings.selectionMode.value);
+            console.log("DEBUG: selectionMode.value.value:", settings.selectionMode.value.value);
+            
             const selectionMode = settings.selectionMode.value.value as SelectionMode;
+            console.log(`Switching to selection mode: ${selectionMode}`);
             this.debugLogger.logInfo(`Current selection mode: ${selectionMode}`);
             this.uiManager.switchSelectionMode(selectionMode);
             
             // Update hierarchy format if in hierarchy mode
             if (selectionMode === SelectionMode.Hierarchy) {
                 const hierarchyFormat = settings.hierarchyFormat.value.value as DateHierarchyFormat;
-                this.debugLogger.logInfo(`Setting hierarchy format: ${hierarchyFormat}`);
+                const sortOrder = settings.hierarchySortOrder.value.value as string;
+                console.log(`Setting hierarchy format: ${hierarchyFormat}, sort order: ${sortOrder}`);
+                this.debugLogger.logInfo(`Setting hierarchy format: ${hierarchyFormat}, sort order: ${sortOrder}`);
                 this.hierarchyManager.setHierarchyFormat(hierarchyFormat);
+                this.uiManager.setHierarchyFormat(hierarchyFormat);
+                this.uiManager.setHierarchySortOrder(sortOrder);
             }
             
             // Apply visual styles
+            console.log("Applying styles:", {
+                primaryColor: settings.primaryColor.value.value,
+                secondaryColor: settings.secondaryColor.value.value,
+                fontSize: settings.fontSize.value
+            });
+            
             this.uiManager.applyStyles(
                 settings.primaryColor.value.value,
                 settings.secondaryColor.value.value,
@@ -244,11 +432,23 @@ export class Visual implements IVisual {
             );
 
             // Toggle debug information
+            console.log(`Setting debug mode: ${settings.debugMode.value}`);
             this.uiManager.toggleDebugInfo(settings.debugMode.value);
+
+            // Handle default range change
+            const defaultRange = settings.defaultRange.value.value as DateRangeType;
+            console.log(`Setting default range: ${defaultRange}`);
+            if (defaultRange !== DateRangeType.Custom) {
+                const dateRange = this.dateRangeCalculator.calculateDateRange(defaultRange);
+                this.currentDateRange = dateRange;
+                this.uiManager.updateDateRangeDisplay(dateRange);
+                this.uiManager.setSelectedRangeType(defaultRange);
+            }
 
             this.debugLogger.logInfo("Settings applied to UI");
         } catch (error) {
             this.debugLogger.logError(`Error applying settings: ${error}`);
+            console.error("Error applying settings:", error);
         }
     }
 
@@ -259,7 +459,7 @@ export class Visual implements IVisual {
         try {
             if (!this.formattingSettings) return;
 
-            const defaultRangeType = this.formattingSettings.dateSlicerSettings.defaultRange.value.value as DateRangeType;
+            const defaultRangeType = this.formattingSettings.dateSlicer.defaultRange.value.value as DateRangeType;
             const dateRange = this.dateRangeCalculator.calculateDateRange(defaultRangeType);
             
             this.currentDateRange = dateRange;

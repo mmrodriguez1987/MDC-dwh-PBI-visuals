@@ -1,10 +1,10 @@
 {
-  "name": "visual",
-  "description": "default_template_value",
-  "version": "1.0.0.0",
+  "name": "wasd-m2c-dwh-date-picker-slicer",
+  "description": "A comprehensive date range slicer for Power BI with hierarchical date selection capabilities",
+  "version": "1.2.4.0",
   "repository": {
-    "type": "default_template_value",
-    "url": "default_template_value"
+    "type": "git",
+    "url": "https://dev.azure.com/miamidadecounty/ITD-wasd-meter-to-cash/_git/wasd-m2c-dwh-PBI-visuals"
   },
   "license": "MIT",
   "scripts": {

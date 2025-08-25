@@ -2,7 +2,17 @@
  *  Power BI Date Slicer Visual
  *  
  *  Date Hierarchy Manager Service
- *  Single Responsibility Principle: Manages date hierarchy operations
+ *  Single Responsibi            case DateHierarchyFormat.QuarterMonthDay:
+                const quarter = Math.floor((date.getMonth()) / 3) + 1;
+                levels.push(
+                    { level: 0, displayName: "Quarter", value: quarter, format },
+                    { level: 1, displayName: "Month", value: date.getMonth() + 1, format },
+                    { level: 2, displayName: "Day", value: date.getDate(), format }
+                );
+                break;
+
+            default:
+                this.logger.logError(`Unknown format in buildHierarchyLevels: ${format}`);ages date hierarchy operations
  *  
  *  Copyright (c) Microsoft Corporation
  *  All rights reserved.
@@ -55,8 +65,6 @@ export class DateHierarchyManager implements IDateHierarchyManager {
                 return ["Year", "Month", "Day"];
             case DateHierarchyFormat.QuarterMonthDay:
                 return ["Quarter", "Month", "Day"];
-            case DateHierarchyFormat.YearMonthDate:
-                return ["Year", "Month", "Date"];
             default:
                 this.logger.logError(`Unknown format: ${format}`);
                 return [];
@@ -102,14 +110,6 @@ export class DateHierarchyManager implements IDateHierarchyManager {
                     { level: 0, displayName: "Quarter", value: quarter, format },
                     { level: 1, displayName: "Month", value: date.getMonth() + 1, format },
                     { level: 2, displayName: "Day", value: date.getDate(), format }
-                );
-                break;
-
-            case DateHierarchyFormat.YearMonthDate:
-                levels.push(
-                    { level: 0, displayName: "Year", value: date.getFullYear(), format },
-                    { level: 1, displayName: "Month", value: date.getMonth() + 1, format },
-                    { level: 2, displayName: "Date", value: date.getDate(), format }
                 );
                 break;
 
@@ -162,7 +162,6 @@ export class DateHierarchyManager implements IDateHierarchyManager {
 
         switch (format) {
             case DateHierarchyFormat.YearMonthDay:
-            case DateHierarchyFormat.YearMonthDate:
                 year = Number(hierarchy[0].value);
                 month = Number(hierarchy[1].value) - 1; // JavaScript months are 0-indexed
                 day = Number(hierarchy[2].value);
@@ -205,9 +204,6 @@ export class DateHierarchyManager implements IDateHierarchyManager {
                 
                 case DateHierarchyFormat.QuarterMonthDay:
                     return `Q${hierarchy[0].value}-${String(hierarchy[1].value).padStart(2, '0')}-${String(hierarchy[2].value).padStart(2, '0')}`;
-                
-                case DateHierarchyFormat.YearMonthDate:
-                    return `${hierarchy[0].value}-${String(hierarchy[1].value).padStart(2, '0')}-${String(hierarchy[2].value).padStart(2, '0')}`;
                 
                 default:
                     return "Invalid Format";

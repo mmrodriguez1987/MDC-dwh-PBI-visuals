@@ -58,11 +58,32 @@ class DateSlicerSettings extends FormattingSettingsCard {
         name: "hierarchyFormat",
         displayName: "Hierarchy Format",
         items: [
-            { displayName: "Year-Month-Day (YYYY-MM-DD)", value: DateHierarchyFormat.YearMonthDay },
-            { displayName: "Quarter-Month-Day (QQ-MM-DD)", value: DateHierarchyFormat.QuarterMonthDay },
-            { displayName: "Year-Month-Date (YYYY-MM-Date)", value: DateHierarchyFormat.YearMonthDate }
+            { displayName: "Year → Month → Day", value: DateHierarchyFormat.YearMonthDay },
+            { displayName: "Year → Quarter → Month → Day", value: DateHierarchyFormat.QuarterMonthDay }
         ],
-        value: { displayName: "Year-Month-Day (YYYY-MM-DD)", value: DateHierarchyFormat.YearMonthDay }
+        value: { displayName: "Year → Month → Day", value: DateHierarchyFormat.YearMonthDay }
+    });
+
+    /**
+     * Allow multiple date selections in hierarchy mode
+     */
+    allowMultipleSelection = new formattingSettings.ToggleSwitch({
+        name: "allowMultipleSelection",
+        displayName: "Allow Multiple Selections",
+        value: false
+    });
+
+    /**
+     * Sorting method for hierarchy tree
+     */
+    hierarchySortOrder = new formattingSettings.ItemDropdown({
+        name: "hierarchySortOrder",
+        displayName: "Date Sort Order",
+        items: [
+            { displayName: "Ascending (Oldest First)", value: "asc" },
+            { displayName: "Descending (Newest First)", value: "desc" }
+        ],
+        value: { displayName: "Ascending (Oldest First)", value: "asc" }
     });
 
     /**
@@ -127,11 +148,13 @@ class DateSlicerSettings extends FormattingSettingsCard {
         }
     });
 
-    name: string = "dateSlicerSettings";
-    displayName: string = "Date Slicer Settings";
+    name: string = "dateSlicer";
+    displayName: string = "Date Slicer";
     slices: Array<FormattingSettingsSlice> = [
         this.selectionMode,
         this.hierarchyFormat,
+        this.allowMultipleSelection,
+        this.hierarchySortOrder,
         this.defaultRange,
         this.debugMode,
         this.primaryColor,
@@ -146,6 +169,8 @@ class DateSlicerSettings extends FormattingSettingsCard {
         // Show hierarchy format only when hierarchy mode is selected
         const isHierarchyMode = this.selectionMode.value.value === "hierarchy";
         this.hierarchyFormat.visible = isHierarchyMode;
+        this.allowMultipleSelection.visible = isHierarchyMode;
+        this.hierarchySortOrder.visible = isHierarchyMode;
         
         // Show default range only when range mode is selected
         const isRangeMode = this.selectionMode.value.value === "range";
@@ -159,22 +184,22 @@ class DateSlicerSettings extends FormattingSettingsCard {
  */
 export class VisualFormattingSettingsModel extends FormattingSettingsModel {
     // Create formatting settings model formatting cards
-    dateSlicerSettings = new DateSlicerSettings();
+    dateSlicer = new DateSlicerSettings();
 
-    cards = [this.dateSlicerSettings];
+    cards = [this.dateSlicer];
     
     /**
      * Debug method to log current settings values
      */
     public logSettings(): void {
         console.log("Current settings values:", {
-            selectionMode: this.dateSlicerSettings.selectionMode.value,
-            hierarchyFormat: this.dateSlicerSettings.hierarchyFormat.value,
-            defaultRange: this.dateSlicerSettings.defaultRange.value,
-            debugMode: this.dateSlicerSettings.debugMode.value,
-            primaryColor: this.dateSlicerSettings.primaryColor.value,
-            secondaryColor: this.dateSlicerSettings.secondaryColor.value,
-            fontSize: this.dateSlicerSettings.fontSize.value
+            selectionMode: this.dateSlicer.selectionMode.value,
+            hierarchyFormat: this.dateSlicer.hierarchyFormat.value,
+            defaultRange: this.dateSlicer.defaultRange.value,
+            debugMode: this.dateSlicer.debugMode.value,
+            primaryColor: this.dateSlicer.primaryColor.value,
+            secondaryColor: this.dateSlicer.secondaryColor.value,
+            fontSize: this.dateSlicer.fontSize.value
         });
     }
 }
@@ -205,4 +230,5 @@ export interface IDateRange {
     startDate: Date;
     endDate: Date;
     type: DateRangeType;
+    selectedDates?: Date[]; // Optional array for hierarchy mode with multiple specific dates
 }

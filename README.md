@@ -736,10 +736,11 @@ MIT License - see LICENSE file for details.
 ## Support
 
 For issues and questions:
-1. Check the troubleshooting section
-2. Enable debug mode for diagnostics
-3. Create GitHub issue with reproduction steps
-4. Include visual version and Power BI version
+1. Check the [Settings Troubleshooting Guide](SETTINGS_TROUBLESHOOTING.md) for settings visibility issues
+2. Check the troubleshooting section
+3. Enable debug mode for diagnostics
+4. Create GitHub issue with reproduction steps
+5. Include visual version and Power BI version
 
 ## Changelog
 

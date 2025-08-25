@@ -14,9 +14,8 @@
  * Supported date hierarchy formats
  */
 export enum DateHierarchyFormat {
-    YearMonthDay = "YYYY-MM-DD",
-    QuarterMonthDay = "QQ-MM-DD", 
-    YearMonthDate = "YYYY-MM-Date"
+    YearMonthDay = "YearMonthDay",
+    QuarterMonthDay = "QuarterMonthDay"
 }
 
 /**
@@ -27,6 +26,39 @@ export interface IDateHierarchyLevel {
     displayName: string;
     value: string | number;
     format: DateHierarchyFormat;
+}
+
+/**
+ * Tree node for hierarchical date structure
+ */
+export interface IHierarchyTreeNode {
+    id: string;
+    displayName: string;
+    value: string | number;
+    level: HierarchyLevelType;
+    children?: IHierarchyTreeNode[];
+    isExpanded?: boolean;
+    isSelected?: boolean;
+    parentId?: string;
+    date?: Date;
+}
+
+/**
+ * Hierarchy level types
+ */
+export enum HierarchyLevelType {
+    Year = "year",
+    Quarter = "quarter", 
+    Month = "month",
+    Day = "day"
+}
+
+/**
+ * Multiple selection state for hierarchy
+ */
+export interface IHierarchySelection {
+    selectedNodes: IHierarchyTreeNode[];
+    allowMultiple: boolean;
 }
 
 /**
