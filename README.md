@@ -9,9 +9,7 @@ A comprehensive and customizable date range slicer for Power BI that provides in
 ## Overview
 
 ### Problem Statement
-
-Power BI's built-in date slicers often lack the flexibility and user-friendliness needed for common business scenarios. Users frequently need to filter data by common time periods like "Last 2 Days","Last 7 Days", "Last 30 Days", or "Last 90 Days", but the standard date slicer requires manual date selection each time. Additionally, there's no easy way to:
-
+Power BI's built-in date slicers often lack the flexibility and user-friendliness needed for common business scenarios. Users frequently need to filter data by common time periods like "Last 7 Days" or "Last 30 Days", but the standard date slicer requires manual date selection each time. Additionally, there's no easy way to:
 - Quickly switch between common date ranges
 - See the currently selected date range at a glance
 - Debug filtering issues
@@ -19,736 +17,166 @@ Power BI's built-in date slicers often lack the flexibility and user-friendlines
 - Have a responsive design that works across different screen sizes
 
 ### Solution
-
 This custom Power BI visual provides:
+- **Predefined Quick Ranges**: One-click selection for Last Day, Last 7, 30, and 90 days.
+- **Custom Date Range**: Manual date selection for specific periods.
+- **Visual Date Range Display**: Clear indication of the currently active date filter.
+- **Debug Mode**: Troubleshooting capabilities for filter operations.
+- **Customizable Styling**: Colors, fonts, and appearance options.
+- **Responsive Design**: Adapts to different visual sizes and orientations.
+- **Accessibility Support**: Keyboard navigation and high contrast mode.
 
-- **Predefined Quick Ranges**: One-click selection for Last 7, 30, and 90 days
-- **Custom Date Range**: Manual date selection for specific periods
-- **Visual Date Range Display**: Clear indication of the currently active date filter
-- **Debug Mode**: Troubleshooting capabilities for filter operations
-- **Customizable Styling**: Colors, fonts, and appearance options
-- **Responsive Design**: Adapts to different visual sizes and orientations
-- **Accessibility Support**: Keyboard navigation and high contrast mode
+---
 
-## Features
+## Project Architecture
 
-### Core Functionality
-- ✅ Predefined date ranges (Last 7/30/90 days)
-- ✅ Custom date range selection
-- ✅ Dynamic date range display
-- ✅ Apply/Clear filter actions
-- ✅ Automatic date column detection
-- ✅ Real-time filter application
+This project follows **SOLID principles** to ensure maintainability, testability, and scalability. Below is a detailed breakdown of the project structure.
 
-### Customization Options
-- ✅ Default range configuration
-- ✅ Debug mode toggle
-- ✅ Primary and secondary color customization
-- ✅ Font size adjustment
-- ✅ Responsive layout
+### Source Code (`src/`)
 
-### Technical Features
-- ✅ SOLID architecture principles
-- ✅ TypeScript implementation
-- ✅ Comprehensive error handling
-- ✅ Debug logging system
-- ✅ Security-compliant DOM manipulation
+| File / Folder | Description | Role & Responsibility |
+|--------------|-------------|-----------------------|
+| **`visual.ts`** | **Main Orchestrator** | The entry point of the visual. It implements the `IVisual` interface, manages the visual's lifecycle (`constructor`, `update`), and coordinates all services (`UIManager`, `FilterManager`, etc.). |
+| **`settings.ts`** | **Configuration Model** | Defines the data structure for visual settings (Format pane). It uses `powerbi-visuals-utils-formattingmodel` to define slices and cards. |
+| **`services/DateRangeCalculator.ts`** | **Business Logic** | Handles all date calculations. Contains logic for "Last X Days" and custom range validation. Pure logic, no UI dependencies. |
+| **`services/FilterManager.ts`** | **Power BI Integration** | Manages interactions with the Power BI hosting environment. Responsible for applying, clearing, and restoring JSON filters. |
+| **`services/UIManager.ts`** | **Presentation Layer** | Manages the DOM. Creates elements, handles events (clicks, changes), and updates the display. It observes the `visual.less` styles. |
+| **`services/DebugLogger.ts`** | **Diagnostics** | A centralized logging service. It buffers logs and displays them in the visual's debug panel when enabled. |
+| **`services/DateHierarchyManager.ts`** | **Hierarchy Logic** | Manages date hierarchy logic (Year/Quarter/Month/Day) when the visual is in hierarchy mode. |
+| **`interfaces/`** | **Contracts** | TypeScript interfaces defining the shape of data and service contracts (e.g., `IDateRange`, `IVisualService`). |
 
-## Installation
+### Configuration & Assets
 
-### For Users
-1. Download the `.pbiviz` file from the releases
-2. In Power BI Desktop, go to **Visualizations** pane
-3. Click the **"..."** (More options) button
-4. Select **"Import a visual from file"**
-5. Choose the downloaded `.pbiviz` file
-6. The visual will appear in your visualizations panel
+| File | Description |
+|------|-------------|
+| **`style/visual.less`** | **Styling** | The LESS file containing all CSS styles. It uses nesting and variables for consistent theming. Includes responsive breakpoints. |
+| **`capabilities.json`** | **Visual Capabilities** | Defines what the visual *can* do. Maps data roles (e.g., "Date Column") and formatting options to the Power BI pane. |
+| **`pbiviz.json`** | **Metadata** | The main configuration for the visual package. Contains the GUID, version, author info, and build paths. |
+| **`tsconfig.json`** | **TypeScript Config** | Configures the TypeScript compiler (target ES2022, source maps enabled, strict type checking). |
+| **`eslint.config.mjs`** | **Linting Rules** | ESLint configuration using `eslint-plugin-powerbi-visuals` to enforce code quality and security best practices. |
 
-### For Developers
-1. Ensure you have the prerequisites installed:
-   - Node.js (14+)
-   - npm (comes with Node.js)
-   - Power BI Visual Tools (`npm install -g powerbi-visuals-tools`)
+---
 
-2. Clone the repository:
-   ```bash
-   git clone https://dev.azure.com/miamidadecounty/ITD-wasd-meter-to-cash/_git/wasd-m2c-dwh-PBI-visuals
-   ```
+## Internal Mechanics
 
-3. Navigate to the project directory:
-   ```bash
-   cd wasd-m2c-dwh-PBI-visuals
-   ```
+### A. Power BI Visual Lifecycle
+1.  **Constructor**: Called once when the visual loads. Initializes services (`UIManager`, `FilterManager`, etc.) and sets up the DOM.
+2.  **Update**: Called whenever data, settings, or visual size changes.
+    *   **Data View Check**: Verifies if a date column is bound.
+    *   **Settings Parsing**: Converts Power BI settings into a usable TypeScript model.
+    *   **State Reconciliation**: Checks if settings have changed to avoid unnecessary re-renders.
+    *   **UI Update**: Refreshes the UI with the current state.
+3.  **GetFormattingModel**: Called when the user opens the Format pane. Returns the dynamic settings model.
 
-4. Install dependencies:
-   ```bash
-   npm install
-   ```
+### B. Predefined Date Range Workflow
+1.  **User Action**: User selects "Last 7 Days" from the dropdown.
+2.  **Event Handling**: `UIManager` captures the change event.
+3.  **Calculation**: `DateRangeCalculator` computes the start and end dates (e.g., `Today - 7 days` to `Today`).
+4.  **Filter Application**: `FilterManager` constructs a Power BI Advanced Filter and calls `host.applyJsonFilter`.
+5.  **Feedback**: The visual updates the "Current Range" display to show the calculated dates.
 
-### Development
-To start development and run the visual in development mode:
+### C. Debug Mode Internals
+*   When `debugMode` is enabled in settings, `DebugLogger` writes logs to an on-screen panel.
+*   Logs include: Initialization steps, filter application details, and error messages.
+*   **Performance**: The logger uses a circular buffer to prevent memory leaks and only renders to the DOM when the panel is visible.
+
+---
+
+## Developer Guide
+
+### A. Installation
+**Prerequisites**:
+*   Node.js (v14+)
+*   Power BI Visuals Tools (`npm install -g powerbi-visuals-tools`)
+
+**Setup**:
+```bash
+# Clone the repository
+git clone <repo-url>
+cd wasd-m2c-dwh-PBI-visuals
+
+# Install dependencies
+npm install
+```
+
+### B. Running in Development Mode
+Start the local development server:
 ```bash
 npm run start
 ```
-This will:
-- Start the development server
-- Enable hot reloading
-- Allow testing in Power BI Desktop
+*   This starts a server on `https://localhost:8080`.
+*   **To view in Power BI**:
+    1.  Open Power BI Service or Desktop.
+    2.  Enable "Developer Visual" in settings.
+    3.  Add the "Developer Visual" from the visualization pane.
+    4.  It will connect to your localhost server.
 
-### Building the Visual
-For development testing (includes source maps):
-```bash
-pbiviz package --dev
-```
-
-For production deployment:
+### C. Building for Production
+Create the `.pbiviz` package:
 ```bash
 npm run package
 ```
-The packaged visual (.pbiviz file) will be created in the `dist` folder.
+*   **Output**: The file is generated in the `dist/` folder.
+*   **Versioning**: Update the `version` in `pbiviz.json` before packaging.
+*   **GUID**: Do **NOT** change the GUID in `pbiviz.json` once the visual is published, or it will break existing reports.
 
-## Usage
-
-### Basic Setup
-1. Add the visual to your report canvas
-2. Drag a date column to the visual's data field
-3. The visual will automatically detect and configure the date column
-4. Select your desired date range and click "Apply Filter"
-
-### Configuration
-Access visual settings through the **Format** pane:
-- **Default Range**: Set which range loads by default
-- **Debug Mode**: Enable to see activity logs
-- **Primary Color**: Main visual color
-- **Secondary Color**: Accent color for buttons
-- **Font Size**: Text size (8-24px)
-
-## Architecture
-
-The project follows SOLID principles with a clean separation of concerns:
-
-```
-src/
-├── visual.ts                    # Main visual orchestrator
-├── settings.ts                  # Visual settings and configuration
-├── interfaces/                  # Interface definitions
-│   ├── IDateRangeCalculator.ts  # Date calculation contract
-│   ├── IUIManager.ts            # UI management contract
-│   └── IFilterManager.ts        # Filter management contract
-└── services/                    # Service implementations
-    ├── DateRangeCalculator.ts   # Date range calculations
-    ├── FilterManager.ts         # Power BI filter operations
-    ├── UIManager.ts             # UI rendering and interactions
-    └── DebugLogger.ts           # Debug logging functionality
-```
-
-## Technical Documentation
-
-### Core Classes
-
-#### `Visual` (Main Visual Class)
-**Location**: `src/visual.ts`
-
-The main orchestrator class that implements the Power BI `IVisual` interface.
-
-**Responsibilities**:
-- Coordinating all services and components
-- Handling Power BI lifecycle events (constructor, update, getFormattingModel)
-- Managing visual state and configuration
-
-**Key Members**:
-```typescript
-class Visual implements IVisual {
-    private target: HTMLElement;                          // Visual container element
-    private host: powerbi.extensibility.visual.IVisualHost; // Power BI host services
-    private formattingSettings: VisualFormattingSettingsModel; // Current settings
-    private formattingSettingsService: FormattingSettingsService; // Settings service
-    
-    // Injected services
-    private dateRangeCalculator: DateRangeCalculator;     // Date calculations
-    private filterManager: FilterManager;                 // Filter operations
-    private uiManager: UIManager;                         // UI management
-    private debugLogger: DebugLogger;                     // Debug logging
-    
-    // State
-    private currentDateRange: IDateRange | null;          // Active date range
-    private isInitialized: boolean;                       // Initialization flag
-}
-```
-
-**Key Methods**:
-- `constructor(options: VisualConstructorOptions)`: Initialize services and setup
-- `update(options: VisualUpdateOptions)`: Handle data and settings updates
-- `getFormattingModel()`: Return configuration model for settings pane
-- `handleApplyFilter(dateRange: IDateRange)`: Apply date filter to report
-- `handleClearFilter()`: Clear all applied filters
-
-#### `DateRangeCalculator` (Date Calculation Service)
-**Location**: `src/services/DateRangeCalculator.ts`
-
-**Responsibilities**:
-- Calculate predefined date ranges
-- Create custom date ranges
-- Validate date ranges
-- Format dates for display
-
-**Key Members**:
-```typescript
-class DateRangeCalculator implements IDateRangeCalculator {
-    // Calculate predefined ranges
-    public calculateDateRange(rangeType: DateRangeType): IDateRange;
-    
-    // Create custom ranges
-    public createCustomRange(startDate: Date, endDate: Date): IDateRange;
-    
-    // Validation
-    public isValidDateRange(dateRange: IDateRange): boolean;
-    
-    // Formatting
-    public formatDate(date: Date): string;
-    public getRangeTypeDisplayText(rangeType: DateRangeType): string;
-    
-    // Utility methods
-    private subtractDays(date: Date, days: number): Date;
-}
-```
-
-**Date Range Types**:
-```typescript
-enum DateRangeType {
-    Last7Days = "last7days",
-    Last30Days = "last30days", 
-    Last90Days = "last90days",
-    Custom = "custom"
-}
-```
-
-#### `FilterManager` (Power BI Filter Service)
-**Location**: `src/services/FilterManager.ts`
-
-**Responsibilities**:
-- Apply date filters to Power BI reports
-- Clear existing filters
-- Detect and configure date columns
-- Manage filter state
-
-**Key Members**:
-```typescript
-class FilterManager implements IFilterManager {
-    private dateColumnTarget: powerbi.data.ISQExpr | null;    // Date column reference
-    private dateColumnName: string | null;                    // Column display name
-    private tableQualifiedName: string | null;                // Table name
-    
-    // Filter operations
-    public applyDateFilter(dateRange: IDateRange, host: IVisualHost): void;
-    public clearFilters(host: IVisualHost): void;
-    
-    // Column detection
-    public hasDateColumn(dataView: powerbi.DataView): boolean;
-    
-    // Configuration
-    public setDateColumnTarget(target: ISQExpr, columnName: string, tableName: string): void;
-    public getDateColumnTarget(): powerbi.data.ISQExpr | null;
-}
-```
-
-**Filter Implementation**:
-- Uses Power BI Advanced Filters with JSON schema
-- Applies "GreaterThanOrEqual" and "LessThanOrEqual" conditions
-- Handles filter merging and removal
-- Supports multiple date column types
-
-#### `UIManager` (User Interface Service)
-**Location**: `src/services/UIManager.ts`
-
-**Responsibilities**:
-- Create and manage UI components
-- Handle user interactions
-- Apply visual styling
-- Manage debug information display
-
-**Key Members**:
-```typescript
-class UIManager implements IUIManager {
-    private container: HTMLElement;                        // Main container
-    private dateRangeCalculator: DateRangeCalculator;     // Date calculation service
-    private debugLogger: DebugLogger;                     // Debug logging service
-    
-    // UI Elements
-    private dateRangeDisplay: HTMLElement | null;         // Date range info display
-    private debugPanel: HTMLElement | null;               // Debug information panel
-    private rangeSelector: HTMLSelectElement | null;      // Range selection dropdown
-    private customStartDate: HTMLInputElement | null;     // Custom start date input
-    private customEndDate: HTMLInputElement | null;       // Custom end date input
-    private customDateContainer: HTMLElement | null;      // Custom date container
-    private applyButton: HTMLButtonElement | null;        // Apply filter button
-    private clearButton: HTMLButtonElement | null;        // Clear filter button
-    
-    // Event handlers
-    private onApplyFilter: ((dateRange: IDateRange) => void) | null;
-    private onClearFilter: (() => void) | null;
-}
-```
-
-**UI Creation Methods**:
-```typescript
-// Main UI structure
-public createUI(): void;
-public setupEventHandlers(): void;
-public applyStyles(primaryColor: string, secondaryColor: string, fontSize: number): void;
-
-// Component creation
-private createDateRangeDisplay(): void;
-private createRangeSelector(): void;
-private createCustomDateInputs(): void;
-private createActionButtons(): void;
-private createDebugPanel(): void;
-
-// Event handling
-private handleRangeSelectionChange(): void;
-private handleApplyFilter(): void;
-private handleClearFilter(): void;
-private validateCustomDates(): void;
-```
-
-**Styling Architecture**:
-- CSS-in-JS approach for dynamic styling
-- Responsive design with CSS Grid and Flexbox
-- Theme color integration
-- Accessibility compliance (focus indicators, high contrast support)
-
-#### `DebugLogger` (Debug Logging Service)
-**Location**: `src/services/DebugLogger.ts`
-
-**Responsibilities**:
-- Centralized logging for debugging
-- Log level management (Info, Warning, Error)
-- Log storage and retrieval
-- Console output for development
-
-**Key Members**:
-```typescript
-class DebugLogger {
-    private debugLogs: string[];                           // Log storage
-    private maxLogs: number;                               // Maximum log entries
-    
-    // Logging methods
-    public logInfo(message: string): void;
-    public logWarning(message: string): void;
-    public logError(message: string): void;
-    
-    // Log management
-    public getLogs(): string[];
-    public clearLogs(): void;
-    public getFormattedLogs(): string;
-    
-    // Internal
-    private addLog(log: string): void;
-}
-```
-
-### Settings and Configuration
-
-#### `VisualFormattingSettingsModel` (Settings Model)
-**Location**: `src/settings.ts`
-
-Defines all configurable properties for the visual.
-
-**Settings Categories**:
-
-```typescript
-class DateSlicerSettings extends FormattingSettingsCard {
-    // Default range selection
-    defaultRange = new formattingSettings.ItemDropdown({
-        name: "defaultRange",
-        displayName: "Default Range",
-        items: [
-            { displayName: "Last 7 Days", value: "last7days" },
-            { displayName: "Last 30 Days", value: "last30days" },
-            { displayName: "Last 90 Days", value: "last90days" },
-            { displayName: "Custom", value: "custom" }
-        ],
-        value: { displayName: "Last 7 Days", value: "last7days" }
-    });
-    
-    // Debug mode toggle
-    debugMode = new formattingSettings.ToggleSwitch({
-        name: "debugMode",
-        displayName: "Enable Debug Mode",
-        value: false
-    });
-    
-    // Visual styling
-    primaryColor = new formattingSettings.ColorPicker({
-        name: "primaryColor",
-        displayName: "Primary Color",
-        value: { value: "#0078d4" }
-    });
-    
-    secondaryColor = new formattingSettings.ColorPicker({
-        name: "secondaryColor", 
-        displayName: "Secondary Color",
-        value: { value: "#106ebe" }
-    });
-    
-    fontSize = new formattingSettings.NumUpDown({
-        name: "fontSize",
-        displayName: "Font Size",
-        value: 14,
-        options: {
-            minValue: { type: powerbi.visuals.ValidatorType.Min, value: 8 },
-            maxValue: { type: powerbi.visuals.ValidatorType.Max, value: 24 }
-        }
-    });
-}
-```
-
-#### Data Structures
-
-**IDateRange Interface**:
-```typescript
-interface IDateRange {
-    startDate: Date;        // Range start date
-    endDate: Date;          // Range end date  
-    type: DateRangeType;    // Range type identifier
-}
-```
-
-### Interfaces
-
-#### `IDateRangeCalculator`
-**Location**: `src/interfaces/IDateRangeCalculator.ts`
-
-Contract for date range calculation services.
-
-```typescript
-interface IDateRangeCalculator {
-    calculateDateRange(rangeType: DateRangeType): IDateRange;
-    createCustomRange(startDate: Date, endDate: Date): IDateRange;
-    isValidDateRange(dateRange: IDateRange): boolean;
-}
-```
-
-#### `IUIManager`
-**Location**: `src/interfaces/IUIManager.ts`
-
-Contract for UI management services.
-
-```typescript
-interface IUIManager {
-    createUI(): void;
-    updateDateRangeDisplay(dateRange: IDateRange): void;
-    toggleDebugInfo(show: boolean, debugInfo?: string[]): void;
-    setupEventHandlers(): void;
-    applyStyles(primaryColor: string, secondaryColor: string, fontSize: number): void;
-}
-```
-
-#### `IFilterManager`
-**Location**: `src/interfaces/IFilterManager.ts`
-
-Contract for filter management services.
-
-```typescript
-interface IFilterManager {
-    applyDateFilter(dateRange: IDateRange, host: IVisualHost): void;
-    clearFilters(host: IVisualHost): void;
-    hasDateColumn(dataView: powerbi.DataView): boolean;
-}
-```
-
-## Styling System
-
-### CSS Architecture
-
-The visual uses a modular CSS approach with LESS preprocessing:
-
-**Main Stylesheet**: `style/visual.less`
-
-**Key Style Classes**:
-- `.date-slicer-container`: Main container with responsive layout
-- `.date-range-display`: Header showing current date range
-- `.controls-section`: Form controls area
-- `.action-buttons`: Apply/Clear button container
-- `.debug-panel`: Debug information display
-
-**Responsive Breakpoints**:
-```less
-// Small screens (< 250px width)
-@media (max-width: 250px) {
-    // Compact layout adjustments
-}
-
-// Custom date inputs (< 300px width)  
-@media (max-width: 300px) {
-    .custom-date-row {
-        flex-direction: column; // Stack inputs vertically
-    }
-}
-```
-
-**Accessibility Features**:
-- Focus indicators for keyboard navigation
-- High contrast mode support
-- Reduced motion support
-- ARIA-compliant markup
-
-## Development Setup
-
-### Prerequisites
-- Node.js 14.x or higher
-- PowerBI Visuals Tools (`npm install -g powerbi-visuals-tools`)
-- TypeScript 4.x or higher
-
-### Development Commands
-
+### D. Linting
+Ensure code quality before committing:
 ```bash
-# Install dependencies
-npm install
-
-# Start development server
-npm start
-
-# Run linting
 npm run lint
-
-# Build for production
-npm run package
 ```
 
-### Project Structure
-```
-PBIDateTimePicker/
-├── src/                         # Source code
-│   ├── visual.ts               # Main visual entry point
-│   ├── settings.ts             # Settings and configuration
-│   ├── interfaces/             # TypeScript interfaces
-│   └── services/               # Service implementations
-├── style/                      # Styling
-│   └── visual.less            # Main stylesheet
-├── assets/                     # Visual assets
-│   └── icon.png              # Visual icon
-├── capabilities.json          # Visual capabilities definition
-├── pbiviz.json               # Visual metadata
-├── package.json              # Node.js dependencies
-├── tsconfig.json             # TypeScript configuration
-└── eslint.config.mjs         # ESLint configuration
-```
+---
 
-## Testing
+## Usage Documentation
 
-### Manual Testing Checklist
+### 1. Adding the Visual
+Import the `.pbiviz` file into Power BI Desktop. Drag the visual onto the canvas.
 
-**Basic Functionality**:
-- [ ] Visual loads without errors
-- [ ] Date column detection works
-- [ ] Predefined ranges calculate correctly
-- [ ] Custom date range accepts valid dates
-- [ ] Apply filter affects report data
-- [ ] Clear filter restores all data
+### 2. Binding Data
+*   **Date Column**: Drag a valid Date or Date/Time column into the "Date Column" field well.
+*   *Note*: The visual requires a date column to function. If missing, it will log a warning in Debug Mode.
 
-**UI/UX Testing**:
-- [ ] Responsive layout at different sizes
-- [ ] Color customization applies correctly
-- [ ] Font size changes take effect
-- [ ] Debug mode shows/hides properly
-- [ ] Keyboard navigation works
-- [ ] Error states display appropriately
+### 3. Configuration (Format Pane)
+| Setting | Description |
+|---------|-------------|
+| **Default Range** | Choose the range applied on load (e.g., "Last 7 Days", "Last Day"). |
+| **Selection Mode** | Switch between "Date Range" (standard) and "Hierarchy" (advanced). |
+| **Primary Color** | Sets the background color of the header and buttons. |
+| **Secondary Color** | Sets the hover state color for buttons. |
+| **Font Size** | Adjusts the text size for accessibility (8px - 24px). |
+| **Debug Mode** | Toggle to show the internal log panel. |
 
-**Edge Cases**:
-- [ ] Invalid date ranges are rejected
-- [ ] Missing date column handled gracefully
-- [ ] Large date ranges perform adequately
-- [ ] Visual works with different date formats
+### 4. Troubleshooting
+*   **"No date column found"**: Ensure a date field is added to the data role.
+*   **Filter not applying**: Check if other visuals are cross-filtering this one. Enable Debug Mode to see the exact filter JSON being sent.
 
-## Error Handling
+---
 
-### Common Issues and Solutions
+## Extensibility
 
-**1. Date Column Not Found**
-```typescript
-// Error: "No date column available for filtering"
-// Solution: Ensure a date field is added to the visual
-// Check: FilterManager.hasDateColumn() returns true
-```
+### How to Add a New Predefined Date Range
+1.  **Update Enum**: Add the new type to `DateRangeType` in `src/settings.ts`.
+2.  **Update Logic**: Add a case in `calculateDateRange` in `src/services/DateRangeCalculator.ts`.
+3.  **Update UI**: Add the option to the dropdown array in `createRangeSelector` in `src/services/UIManager.ts`.
+4.  **Update Settings**: Add the mapping in `visual.ts` inside `updateFormattingSettings`.
 
-**2. Invalid Date Range**
-```typescript
-// Error: "Invalid date range provided"
-// Solution: Verify start date ≤ end date
-// Check: DateRangeCalculator.isValidDateRange()
-```
+### How to Add a New Setting
+1.  **Capabilities**: Add the property to `objects` in `capabilities.json`.
+2.  **Model**: Define the property in `src/settings.ts` using `FormattingSettingsCard`.
+3.  **Visual**: Map the new setting in `updateFormattingSettings` in `src/visual.ts`.
+4.  **Usage**: Access the value via `this.formattingSettings.cardName.propertyName.value`.
 
-**3. Filter Application Fails**
-```typescript
-// Error: "Error applying date filter"
-// Solution: Check Power BI host permissions
-// Check: Visual has proper capabilities in capabilities.json
-```
-
-### Debug Mode
-
-Enable debug mode in visual settings to see:
-- Date range calculations
-- Filter application attempts
-- UI interaction events
-- Error messages and warnings
+---
 
 ## Performance Considerations
 
-### Optimization Strategies
+*   **DOM Manipulation**: The `UIManager` batches DOM updates. It checks if values have changed before touching the `textContent` or `innerHTML` to minimize reflows.
+*   **Event Listeners**: Listeners are attached once during initialization. The visual avoids creating anonymous functions inside render loops.
+*   **Filter Application**: The visual uses `jsonFilters` which are efficient. It avoids re-applying the same filter if the range hasn't changed.
+*   **Large Datasets**: Since this is a slicer, it doesn't render thousands of data points. It only processes metadata, making it highly performant even with large models.
 
-**1. DOM Manipulation**:
-- Batch DOM updates to minimize reflows
-- Use document fragments for complex UI creation
-- Remove event listeners properly to prevent memory leaks
-
-**2. Date Calculations**:
-- Cache calculated ranges when possible
-- Use efficient date arithmetic
-- Validate inputs early to prevent expensive operations
-
-**3. Filter Operations**:
-- Debounce rapid filter changes
-- Use appropriate filter granularity
-- Monitor filter performance in large datasets
-
-## Maintenance Guide
-
-### Code Quality Standards
-
-**1. SOLID Principles**:
-- **Single Responsibility**: Each class has one clear purpose
-- **Open/Closed**: Extend functionality without modifying existing code
-- **Liskov Substitution**: Implementations honor interface contracts
-- **Interface Segregation**: Focused, specific interfaces
-- **Dependency Inversion**: Depend on abstractions, not concretions
-
-**2. TypeScript Best Practices**:
-- Use strict type checking
-- Implement interfaces consistently
-- Document public APIs with JSDoc
-- Use enums for constant values
-- Leverage union types for flexibility
-
-**3. Error Handling**:
-- Use try-catch blocks for risky operations
-- Log errors with context information
-- Provide fallback behavior when possible
-- Validate inputs at service boundaries
-
-### Adding New Features
-
-**1. New Date Range Type**:
-```typescript
-// 1. Add to DateRangeType enum
-enum DateRangeType {
-    // ... existing types
-    LastYear = "lastyear"
-}
-
-// 2. Update DateRangeCalculator.calculateDateRange()
-// 3. Add option to settings dropdown
-// 4. Update UI labels and display text
-```
-
-**2. New UI Component**:
-```typescript
-// 1. Add private property to UIManager
-private newComponent: HTMLElement | null = null;
-
-// 2. Create component in createUI()
-private createNewComponent(): void { /* implementation */ }
-
-// 3. Add event handlers if needed
-// 4. Update applyStyles() for theming
-```
-
-**3. New Setting**:
-```typescript
-// 1. Add to DateSlicerSettings class
-newSetting = new formattingSettings.ToggleSwitch({
-    name: "newSetting",
-    displayName: "New Setting",
-    value: false
-});
-
-// 2. Add to slices array
-// 3. Use in Visual.applySettings()
-```
-
-### Version Management
-
-**Version Updates**:
-1. Update version in `pbiviz.json`
-2. Update version in `package.json`
-3. Document changes in release notes
-4. Test thoroughly before packaging
-5. Update GUID if breaking changes
-
-**Migration Guide**:
-- Maintain backward compatibility when possible
-- Provide migration scripts for breaking changes
-- Document deprecated features clearly
-- Support previous versions during transition
-
-## Security Considerations
-
-### Input Validation
-- Sanitize all user inputs
-- Validate date ranges before processing
-- Escape content for DOM insertion
-- Use TypeScript for compile-time type safety
-
-### DOM Security
-- Avoid innerHTML with user content
-- Use textContent for plain text
-- Create elements programmatically
-- Validate URL inputs for external resources
-
-### Power BI Integration
-- Follow Power BI security guidelines
-- Use approved APIs only
-- Handle permissions gracefully
-- Respect user access controls
-
-## Contributing
-
-### Code Style
-- Use TypeScript strict mode
-- Follow ESLint configuration
-- Write meaningful commit messages
-- Include JSDoc for public APIs
-- Add unit tests for new features
-
-### Pull Request Process
-1. Fork the repository
-2. Create feature branch
-3. Write tests for new functionality
-4. Ensure all tests pass
-5. Update documentation
-6. Submit pull request with description
+---
 
 ## License
-
-MIT License - see LICENSE file for details.
-
-## Support
-
-For issues and questions:
-1. Check the [Settings Troubleshooting Guide](SETTINGS_TROUBLESHOOTING.md) for settings visibility issues
-2. Check the troubleshooting section
-3. Enable debug mode for diagnostics
-4. Create GitHub issue with reproduction steps
-5. Include visual version and Power BI version
-
-## Changelog
-
-### Version 1.0.0.0
-- Initial release
-- Predefined date ranges (7, 30, 90 days)
-- Custom date range selection
-- Configurable styling and settings
-- Debug mode functionality
-- Responsive UI design
-- SOLID architecture implementation
+MIT License

@@ -93,6 +93,7 @@ class DateSlicerSettings extends FormattingSettingsCard {
         name: "defaultRange",
         displayName: "Default Range",
         items: [
+            { displayName: "Last Day", value: "lastday" },
             { displayName: "Last 2 Days", value: "last2days" },
             { displayName: "Last 7 Days", value: "last7days" },
             { displayName: "Last 30 Days", value: "last30days" },
@@ -171,7 +172,7 @@ class DateSlicerSettings extends FormattingSettingsCard {
         this.hierarchyFormat.visible = isHierarchyMode;
         this.allowMultipleSelection.visible = isHierarchyMode;
         this.hierarchySortOrder.visible = isHierarchyMode;
-        
+
         // Show default range only when range mode is selected
         const isRangeMode = this.selectionMode.value.value === "range";
         this.defaultRange.visible = isRangeMode;
@@ -187,7 +188,7 @@ export class VisualFormattingSettingsModel extends FormattingSettingsModel {
     dateSlicer = new DateSlicerSettings();
 
     cards = [this.dateSlicer];
-    
+
     /**
      * Debug method to log current settings values
      */
@@ -208,6 +209,7 @@ export class VisualFormattingSettingsModel extends FormattingSettingsModel {
  * Enum for predefined date ranges
  */
 export enum DateRangeType {
+    LastDay = "lastday",
     Last2Days = "last2days",
     Last7Days = "last7days",
     Last30Days = "last30days",
