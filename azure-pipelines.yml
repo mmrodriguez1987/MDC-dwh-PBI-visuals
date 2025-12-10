@@ -1,16 +1,14 @@
 # ============================================
 # Azure DevOps Pipeline (Ubuntu, simple)
-# Build & package a Power BI custom visual on every push to main
+# Build & package a Power BI custom visual on every push to master
 # Publishes the .pbiviz as an artifact
 # ============================================
 
 trigger:
-  branches:
-    include:
-      - master
+- master
 
 pool:
-  vmImage: 'ubuntu-latest'   # <- Linux agent
+  vmImage: 'ubuntu-latest'
 
 stages:
 - stage: Build
@@ -19,6 +17,10 @@ stages:
   - job: build_visual
     displayName: Build PBIVIZ
     steps:
+    # 0) Checkout with persistence for git operations
+    - checkout: self
+      persistCredentials: true
+      fetchDepth: 0 # Needed for git log in release script
 
     # 1) Node 18
     - task: NodeTool@0
@@ -31,36 +33,31 @@ stages:
         npm ci
       displayName: 'Install dependencies (npm ci)'
 
+    # 3) Linting
     - script: |
-        npm i -D ts-loader@^9 webpack@^5 webpack-cli@^5 typescript@~5.4.5 powerbi-visuals-api@5.3.0
-      displayName: 'Install build dev-deps (temporary)'
+        npm run lint
+      displayName: 'Run Linting'
 
-    # 3) Package visual (bash instead of cmd)
+    # 4) Configure Git for Version Bump
     - script: |
-        rm -rf dist
-        npx -p powerbi-visuals-tools@6.1.3 pbiviz package
-      displayName: 'Package PBIVIZ'
+        git config --global user.email "azure-pipelines@miamidade.gov"
+        git config --global user.name "Azure Pipelines"
+      displayName: 'Configure Git User'
 
-    # 4) Read name/version from pbiviz.json and rename file via Node (cross-platform)
+    # 5) Release Script (Version Bump, Changelog, Package)
     - script: |
-        node - <<'NODE'
-        const fs = require('fs'), path = require('path');
-        const pb = JSON.parse(fs.readFileSync('./pbiviz.json','utf8'));
-        const nameRaw = pb?.visual?.displayName || pb?.visual?.name || 'PowerBIVisual';
-        const ver = pb?.visual?.version || '0.0.0';
-        const safe = nameRaw.replace(/[^A-Za-z0-9._-]/g,'-');
-        const dist = 'dist';
-        const files = fs.readdirSync(dist).filter(f => f.endsWith('.pbiviz'));
-        if (!files.length) { throw new Error('No .pbiviz in dist'); }
-        const oldPath = path.join(dist, files[0]);
-        const newName = `${safe}-${ver}.pbiviz`;
-        fs.renameSync(oldPath, path.join(dist, newName));
-        console.log(`##vso[task.setvariable variable=visualVersion]${ver}`);
-        console.log(`Renamed to: ${newName}`);
-        NODE
-      displayName: 'Name & Version from pbiviz.json'
+        npm run release
+      displayName: 'Run Release Script (Version, Changelog, Package)'
 
-    # 5) Publish artifact
+    # 6) Push Changes Back to Repo (Versioning & Changelog)
+    - script: |
+        git add pbiviz.json package.json README.md
+        git commit -m "chore: automated version bump [skip ci]" || echo "No changes to commit"
+        git push origin HEAD:master
+      displayName: 'Push Version Updates to Repo'
+      condition: succeeded()
+
+    # 7) Publish artifact
     - task: CopyFiles@2
       displayName: 'Stage artifact'
       inputs:
@@ -74,8 +71,3 @@ stages:
         PathtoPublish: '$(Build.ArtifactStagingDirectory)'
         ArtifactName: 'pbiviz-artifact'
         publishLocation: 'Container'
-
-    # 6) Append version to build number (for visibility)
-    - script: |
-        echo "##vso[build.updatebuildnumber]$(Build.BuildNumber)-$(visualVersion)"
-      displayName: 'Append version to Build Number'
