@@ -10,7 +10,8 @@
 
 "use strict";
 
-import { IDateRange } from "../settings";
+import { IDateRange, SelectionMode } from "../settings";
+import { IDateHierarchySelection, DateHierarchyFormat } from "./IDateHierarchyManager";
 
 /**
  * Interface for UI component management
@@ -27,6 +28,25 @@ export interface IUIManager {
      * @param dateRange Current date range to display
      */
     updateDateRangeDisplay(dateRange: IDateRange): void;
+
+    /**
+     * Switch between range and hierarchy selection modes
+     * @param mode The selection mode to switch to
+     */
+    switchSelectionMode(mode: SelectionMode): void;
+
+    /**
+     * Update the hierarchy UI with current selection
+     * @param selection Current hierarchy selection
+     * @param format The hierarchy format being used
+     */
+    updateHierarchyDisplay(selection: IDateHierarchySelection, format: DateHierarchyFormat): void;
+
+    /**
+     * Show/hide hierarchy controls
+     * @param show Whether to show hierarchy controls
+     */
+    toggleHierarchyControls(show: boolean): void;
 
     /**
      * Show/hide debug information

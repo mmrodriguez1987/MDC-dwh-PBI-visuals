@@ -1,34 +1,101 @@
 {
     "dataRoles": [
         {
-            "displayName": "Category Data",
-            "name": "category",
+            "displayName": "Date Column",
+            "name": "dateColumn",
             "kind": "Grouping"
-        },
-        {
-            "displayName": "Measure Data",
-            "name": "measure",
-            "kind": "Measure"
         }
     ],
     "objects": {
-        "dataPoint": {
+        "dateSlicer": {
+            "displayName": "Date Slicer",
             "properties": {
-                "defaultColor": {
+                "selectionMode": {
+                    "displayName": "Selection Mode",
                     "type": {
-                        "fill": {
-                            "solid": {
-                                "color": true
+                        "enumeration": [
+                            {
+                                "displayName": "Date Range",
+                                "value": "range"
+                            },
+                            {
+                                "displayName": "Date Hierarchy", 
+                                "value": "hierarchy"
                             }
-                        }
+                        ]
                     }
                 },
-                "showAllDataPoints": {
+                "hierarchyFormat": {
+                    "displayName": "Hierarchy Format",
+                    "type": {
+                        "enumeration": [
+                            {
+                                "displayName": "Year → Month → Day",
+                                "value": "YearMonthDay"
+                            },
+                            {
+                                "displayName": "Year → Quarter → Month → Day",
+                                "value": "QuarterMonthDay"
+                            }
+                        ]
+                    }
+                },
+                "allowMultipleSelection": {
+                    "displayName": "Allow Multiple Selections",
                     "type": {
                         "bool": true
                     }
                 },
-                "fill": {
+                "hierarchySortOrder": {
+                    "displayName": "Date Sort Order",
+                    "type": {
+                        "enumeration": [
+                            {
+                                "displayName": "Ascending (Oldest First)",
+                                "value": "asc"
+                            },
+                            {
+                                "displayName": "Descending (Newest First)",
+                                "value": "desc"
+                            }
+                        ]
+                    }
+                },
+                "defaultRange": {
+                    "displayName": "Default Range",
+                    "type": {
+                        "enumeration": [
+                            {
+                                "displayName": "Last 2 Days",
+                                "value": "last2days"
+                            },
+                            {
+                                "displayName": "Last 7 Days",
+                                "value": "last7days"
+                            },
+                            {
+                                "displayName": "Last 30 Days",
+                                "value": "last30days"
+                            },
+                            {
+                                "displayName": "Last 90 Days",
+                                "value": "last90days"
+                            },
+                            {
+                                "displayName": "Custom",
+                                "value": "custom"
+                            }
+                        ]
+                    }
+                },
+                "debugMode": {
+                    "displayName": "Enable Debug Mode",
+                    "type": {
+                        "bool": true
+                    }
+                },
+                "primaryColor": {
+                    "displayName": "Primary Color",
                     "type": {
                         "fill": {
                             "solid": {
@@ -37,16 +104,20 @@
                         }
                     }
                 },
-                "fillRule": {
+                "secondaryColor": {
+                    "displayName": "Secondary Color", 
                     "type": {
-                        "fill": {}
+                        "fill": {
+                            "solid": {
+                                "color": true
+                            }
+                        }
                     }
                 },
-                 "fontSize": {
+                "fontSize": {
+                    "displayName": "Font Size",
                     "type": {
-                        "formatting": {
-                            "fontSize": true
-                        }
+                        "numeric": true
                     }
                 }
             }
@@ -57,23 +128,17 @@
             "categorical": {
                 "categories": {
                     "for": {
-                        "in": "category"
+                        "in": "dateColumn"
                     },
                     "dataReductionAlgorithm": {
                         "top": {}
                     }
-                },
-                "values": {
-                    "select": [
-                        {
-                            "bind": {
-                                "to": "measure"
-                            }
-                        }
-                    ]
                 }
             }
         }
     ],
-    "privileges": []
+    "privileges": [],
+    "supportsHighlight": false,
+    "supportsKeyboardFocus": true,
+    "supportsMultiVisualSelection": false
 }

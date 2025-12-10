@@ -1,11 +1,11 @@
 {
     "visual": {
-        "name": "wasd-m2c-dwh-DateTimePicker",
-        "displayName": "WASD-M2C-DWH-Date-Time-Picker-Slicer",
-        "guid": "wasd_m2c_dwh_DateTimePicker_1_0_0_1",
+        "name": "wasd-m2c-dwh-DatePicker",
+        "displayName": "WASD-M2C-DWH-Date-Picker-Slicer",
+        "guid": "wasd_m2c_dwh_DatePicker",
         "visualClassName": "Visual",
-        "version": "1.0.0.1",
-        "description": "A comprehensive date range slicer for Power BI with predefined ranges (Last 7/30/90 days) and custom date selection capabilities. Features clean responsive UI, debug mode, and configurable styling.",
+        "version": "1.2.4.0",
+        "description": "A comprehensive date range slicer for Power BI with predefined ranges (Last 7/30/90 days) and custom date selection capabilities. Features hierarchical date selection, clean responsive UI, debug mode, and configurable styling.",
         "supportUrl": "https://dev.azure.com/miamidadecounty/ITD-wasd-meter-to-cash/_git/wasd-m2c-dwh-PBI-visuals",
         "gitHubUrl": "https://dev.azure.com/miamidadecounty/ITD-wasd-meter-to-cash/_git/wasd-m2c-dwh-PBI-visuals"
     },
@@ -17,10 +17,10 @@
     "assets": {
         "icon": "assets/icon.png"
     },
-    "externalJS": null,
+    "externalJS": [],
     "style": "style/visual.less",
     "capabilities": "capabilities.json",
     "dependencies": null,
     "stringResources": [],
-    "version": "1.0.0.1"
+    "version": "1.2.2.0"
 }

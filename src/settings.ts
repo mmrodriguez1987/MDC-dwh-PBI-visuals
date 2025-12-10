@@ -27,6 +27,7 @@
 "use strict";
 
 import { formattingSettings } from "powerbi-visuals-utils-formattingmodel";
+import { DateHierarchyFormat } from "./interfaces/IDateHierarchyManager";
 
 import FormattingSettingsCard = formattingSettings.SimpleCard;
 import FormattingSettingsSlice = formattingSettings.Slice;
@@ -38,12 +39,61 @@ import FormattingSettingsModel = formattingSettings.Model;
  */
 class DateSlicerSettings extends FormattingSettingsCard {
     /**
+     * Selection mode: Range-based or Hierarchy-based
+     */
+    selectionMode = new formattingSettings.ItemDropdown({
+        name: "selectionMode",
+        displayName: "Selection Mode",
+        items: [
+            { displayName: "Date Range", value: "range" },
+            { displayName: "Date Hierarchy", value: "hierarchy" }
+        ],
+        value: { displayName: "Date Range", value: "range" }
+    });
+
+    /**
+     * Date hierarchy format (only visible when hierarchy mode is selected)
+     */
+    hierarchyFormat = new formattingSettings.ItemDropdown({
+        name: "hierarchyFormat",
+        displayName: "Hierarchy Format",
+        items: [
+            { displayName: "Year → Month → Day", value: DateHierarchyFormat.YearMonthDay },
+            { displayName: "Year → Quarter → Month → Day", value: DateHierarchyFormat.QuarterMonthDay }
+        ],
+        value: { displayName: "Year → Month → Day", value: DateHierarchyFormat.YearMonthDay }
+    });
+
+    /**
+     * Allow multiple date selections in hierarchy mode
+     */
+    allowMultipleSelection = new formattingSettings.ToggleSwitch({
+        name: "allowMultipleSelection",
+        displayName: "Allow Multiple Selections",
+        value: false
+    });
+
+    /**
+     * Sorting method for hierarchy tree
+     */
+    hierarchySortOrder = new formattingSettings.ItemDropdown({
+        name: "hierarchySortOrder",
+        displayName: "Date Sort Order",
+        items: [
+            { displayName: "Ascending (Oldest First)", value: "asc" },
+            { displayName: "Descending (Newest First)", value: "desc" }
+        ],
+        value: { displayName: "Ascending (Oldest First)", value: "asc" }
+    });
+
+    /**
      * Default date range selection (Last 2 Days, Last 7 Days, Last 30 Days, Last 90 Days, Custom)
      */
     defaultRange = new formattingSettings.ItemDropdown({
         name: "defaultRange",
         displayName: "Default Range",
         items: [
+            { displayName: "Last Day", value: "lastday" },
             { displayName: "Last 2 Days", value: "last2days" },
             { displayName: "Last 7 Days", value: "last7days" },
             { displayName: "Last 30 Days", value: "last30days" },
@@ -99,15 +149,34 @@ class DateSlicerSettings extends FormattingSettingsCard {
         }
     });
 
-    name: string = "dateSlicerSettings";
-    displayName: string = "Date Slicer Settings";
+    name: string = "dateSlicer";
+    displayName: string = "Date Slicer";
     slices: Array<FormattingSettingsSlice> = [
+        this.selectionMode,
+        this.hierarchyFormat,
+        this.allowMultipleSelection,
+        this.hierarchySortOrder,
         this.defaultRange,
         this.debugMode,
         this.primaryColor,
         this.secondaryColor,
         this.fontSize
     ];
+
+    /**
+     * Set visibility conditions for settings
+     */
+    public setVisibility(): void {
+        // Show hierarchy format only when hierarchy mode is selected
+        const isHierarchyMode = this.selectionMode.value.value === "hierarchy";
+        this.hierarchyFormat.visible = isHierarchyMode;
+        this.allowMultipleSelection.visible = isHierarchyMode;
+        this.hierarchySortOrder.visible = isHierarchyMode;
+
+        // Show default range only when range mode is selected
+        const isRangeMode = this.selectionMode.value.value === "range";
+        this.defaultRange.visible = isRangeMode;
+    }
 }
 
 /**
@@ -116,20 +185,44 @@ class DateSlicerSettings extends FormattingSettingsCard {
  */
 export class VisualFormattingSettingsModel extends FormattingSettingsModel {
     // Create formatting settings model formatting cards
-    dateSlicerSettings = new DateSlicerSettings();
+    dateSlicer = new DateSlicerSettings();
 
-    cards = [this.dateSlicerSettings];
+    cards = [this.dateSlicer];
+
+    /**
+     * Debug method to log current settings values
+     */
+    public logSettings(): void {
+        console.log("Current settings values:", {
+            selectionMode: this.dateSlicer.selectionMode.value,
+            hierarchyFormat: this.dateSlicer.hierarchyFormat.value,
+            defaultRange: this.dateSlicer.defaultRange.value,
+            debugMode: this.dateSlicer.debugMode.value,
+            primaryColor: this.dateSlicer.primaryColor.value,
+            secondaryColor: this.dateSlicer.secondaryColor.value,
+            fontSize: this.dateSlicer.fontSize.value
+        });
+    }
 }
 
 /**
  * Enum for predefined date ranges
  */
 export enum DateRangeType {
+    LastDay = "lastday",
     Last2Days = "last2days",
     Last7Days = "last7days",
     Last30Days = "last30days",
     Last90Days = "last90days",
     Custom = "custom"
+}
+
+/**
+ * Enum for selection modes
+ */
+export enum SelectionMode {
+    Range = "range",
+    Hierarchy = "hierarchy"
 }
 
 /**
@@ -139,4 +232,5 @@ export interface IDateRange {
     startDate: Date;
     endDate: Date;
     type: DateRangeType;
+    selectedDates?: Date[]; // Optional array for hierarchy mode with multiple specific dates
 }

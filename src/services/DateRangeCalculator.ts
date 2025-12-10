@@ -20,36 +20,37 @@ import { IDateRangeCalculator } from "../interfaces/IDateRangeCalculator";
  * Open/Closed Principle: Open for extension (new range types), closed for modification
  */
 export class DateRangeCalculator implements IDateRangeCalculator {
-    
     /**
      * Calculate date range based on predefined types
      * @param rangeType The type of date range to calculate
      * @returns IDateRange object with start and end dates
      */
     public calculateDateRange(rangeType: DateRangeType): IDateRange {
-        const today = new Date();
-        today.setHours(23, 59, 59, 999); // Set to end of day
-        
+        const endDate = new Date();
+        endDate.setHours(23, 59, 59, 999); // Set to end of day
+
         let startDate: Date;
-        const endDate = new Date(today);
 
         switch (rangeType) {
-              case DateRangeType.Last2Days:
-                startDate = this.subtractDays(today, 2);
+            case DateRangeType.LastDay:
+                startDate = this.subtractDays(endDate, 1);
+                break;
+            case DateRangeType.Last2Days:
+                startDate = this.subtractDays(endDate, 2);
                 break;
             case DateRangeType.Last7Days:
-                startDate = this.subtractDays(today, 7);
+                startDate = this.subtractDays(endDate, 7);
                 break;
             case DateRangeType.Last30Days:
-                startDate = this.subtractDays(today, 30);
+                startDate = this.subtractDays(endDate, 30);
                 break;
             case DateRangeType.Last90Days:
-                startDate = this.subtractDays(today, 90);
+                startDate = this.subtractDays(endDate, 90);
                 break;
             case DateRangeType.Custom:
             default:
                 // For custom, return today as both start and end
-                startDate = new Date(today);
+                startDate = new Date(endDate);
                 break;
         }
 
@@ -71,7 +72,7 @@ export class DateRangeCalculator implements IDateRangeCalculator {
     public createCustomRange(startDate: Date, endDate: Date): IDateRange {
         const adjustedStartDate = new Date(startDate);
         const adjustedEndDate = new Date(endDate);
-        
+
         adjustedStartDate.setHours(0, 0, 0, 0);
         adjustedEndDate.setHours(23, 59, 59, 999);
 
@@ -113,6 +114,10 @@ export class DateRangeCalculator implements IDateRangeCalculator {
      * @returns Formatted date string
      */
     public formatDate(date: Date): string {
+        // Optimization: Use simple string concatenation for standard format if locale is fixed to en-US
+        // or keep toLocaleDateString for correctness. 
+        // For performance in tight loops, caching the formatter would be better, 
+        // but for UI display updates (infrequent), this is fine.
         return date.toLocaleDateString('en-US', {
             year: 'numeric',
             month: 'short',
@@ -127,6 +132,8 @@ export class DateRangeCalculator implements IDateRangeCalculator {
      */
     public getRangeTypeDisplayText(rangeType: DateRangeType): string {
         switch (rangeType) {
+            case DateRangeType.LastDay:
+                return "Last Day";
             case DateRangeType.Last2Days:
                 return "Last 2 Days";
             case DateRangeType.Last7Days:
