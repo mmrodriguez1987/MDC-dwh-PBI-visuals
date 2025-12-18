@@ -11,6 +11,7 @@
     "pbiviz": "pbiviz",
     "start": "pbiviz start",
     "package": "pbiviz package",
+    "release": "node scripts/release.js",
     "lint": "npx eslint ."
   },
   "dependencies": {
