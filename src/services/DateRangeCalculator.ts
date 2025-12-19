@@ -26,35 +26,51 @@ export class DateRangeCalculator implements IDateRangeCalculator {
      * @returns IDateRange object with start and end dates
      */
     public calculateDateRange(rangeType: DateRangeType): IDateRange {
-        const endDate = new Date();
-        endDate.setHours(23, 59, 59, 999); // Set to end of day
+        // Get "Now" in local time, but represent as UTC date at 00:00 or 23:59
+        // This ensures toISOString() matches the user's local calendar day
+        const now = new Date();
+        
+        // Construct "end of today" in UTC
+        // We use local getter to find "today is 12th" and make it 12th UTC
+        const endDate = new Date(Date.UTC(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate(),
+            23, 59, 59, 999
+        ));
 
         let startDate: Date;
 
         switch (rangeType) {
             case DateRangeType.LastDay:
-                startDate = this.subtractDays(endDate, 1);
-                break;
+                // Last Day = Yesterday
+                const yesterdayEnd = new Date(endDate);
+                yesterdayEnd.setUTCDate(yesterdayEnd.getUTCDate() - 1);
+                return {
+                    startDate: this.getStartOfDayUTC(yesterdayEnd),
+                    endDate: yesterdayEnd,
+                    type: rangeType
+                };
+
             case DateRangeType.Last2Days:
-                startDate = this.subtractDays(endDate, 2);
+                startDate = this.subtractDaysUTC(endDate, 1); // Today + Yesterday
                 break;
             case DateRangeType.Last7Days:
-                startDate = this.subtractDays(endDate, 7);
+                startDate = this.subtractDaysUTC(endDate, 6); // Today + 6 past days = 7 days total
                 break;
             case DateRangeType.Last30Days:
-                startDate = this.subtractDays(endDate, 30);
+                startDate = this.subtractDaysUTC(endDate, 29);
                 break;
             case DateRangeType.Last90Days:
-                startDate = this.subtractDays(endDate, 90);
+                startDate = this.subtractDaysUTC(endDate, 89);
                 break;
             case DateRangeType.Custom:
             default:
-                // For custom, return today as both start and end
                 startDate = new Date(endDate);
                 break;
         }
 
-        startDate.setHours(0, 0, 0, 0); // Set to start of day
+        startDate.setUTCHours(0, 0, 0, 0);
 
         return {
             startDate,
@@ -65,16 +81,34 @@ export class DateRangeCalculator implements IDateRangeCalculator {
 
     /**
      * Create custom date range
-     * @param startDate Start date for the range
-     * @param endDate End date for the range
-     * @returns IDateRange object with custom dates
+     * @param startDate Start date for the range (assumed to be correct Day)
+     * @param endDate End date for the range (assumed to be correct Day)
+     * @returns IDateRange object with custom dates normalized to UTC boundaries
      */
     public createCustomRange(startDate: Date, endDate: Date): IDateRange {
-        const adjustedStartDate = new Date(startDate);
-        const adjustedEndDate = new Date(endDate);
+        // We assume input dates might be local or UTC but represent the correct "Day" components.
+        // We will extract the Y/M/D and reconstruction in UTC.
+        
+        // Inputs from UIManager (new Date("YYYY-MM-DD")) are typically UTC 00:00:00Z already.
+        // But to be absolutely safe (in case of browser variations or local new Date constructs),
+        // we extract the UTC components if they are UTC-like, or local if needed.
+        // Given UIManager uses new Date(inputValue), and input type="date" value is YYYY-MM-DD.
+        // Standard says new Date("YYYY-MM-DD") is UTC.
+        // So we strictly use UTC getters.
+        
+        const adjustedStartDate = new Date(Date.UTC(
+            startDate.getUTCFullYear(),
+            startDate.getUTCMonth(),
+            startDate.getUTCDate(),
+            0, 0, 0, 0
+        ));
 
-        adjustedStartDate.setHours(0, 0, 0, 0);
-        adjustedEndDate.setHours(23, 59, 59, 999);
+        const adjustedEndDate = new Date(Date.UTC(
+            endDate.getUTCFullYear(),
+            endDate.getUTCMonth(),
+            endDate.getUTCDate(),
+            23, 59, 59, 999
+        ));
 
         return {
             startDate: adjustedStartDate,
@@ -97,14 +131,20 @@ export class DateRangeCalculator implements IDateRangeCalculator {
     }
 
     /**
-     * Subtract days from a given date
+     * Subtract days from a given date (UTC safe)
      * @param date The base date
      * @param days Number of days to subtract
      * @returns New date with days subtracted
      */
-    private subtractDays(date: Date, days: number): Date {
+    private subtractDaysUTC(date: Date, days: number): Date {
         const result = new Date(date);
-        result.setDate(result.getDate() - days);
+        result.setUTCDate(result.getUTCDate() - days);
+        return result;
+    }
+
+    private getStartOfDayUTC(date: Date): Date {
+        const result = new Date(date);
+        result.setUTCHours(0, 0, 0, 0);
         return result;
     }
 
@@ -114,14 +154,13 @@ export class DateRangeCalculator implements IDateRangeCalculator {
      * @returns Formatted date string
      */
     public formatDate(date: Date): string {
-        // Optimization: Use simple string concatenation for standard format if locale is fixed to en-US
-        // or keep toLocaleDateString for correctness. 
-        // For performance in tight loops, caching the formatter would be better, 
-        // but for UI display updates (infrequent), this is fine.
+        // Use UTC components to avoid shifting when displaying
+        // because our internal state is now strictly UTC-based representation of the selected day.
         return date.toLocaleDateString('en-US', {
             year: 'numeric',
             month: 'short',
-            day: 'numeric'
+            day: 'numeric',
+            timeZone: 'UTC' // Important: force UTC so that 00:00 doesn't shift locally
         });
     }
 

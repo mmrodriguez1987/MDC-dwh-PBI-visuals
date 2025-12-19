@@ -14,6 +14,7 @@
 import powerbi from "powerbi-visuals-api";
 import { IDateRange } from "../settings";
 import { IFilterManager } from "../interfaces/IFilterManager";
+import { DebugLogger } from "./DebugLogger";
 
 import FilterAction = powerbi.FilterAction;
 
@@ -27,6 +28,12 @@ export class FilterManager implements IFilterManager {
     private dateColumnName: string | null = null;
     private tableQualifiedName: string | null = null;
     private lastAppliedRange: IDateRange | null = null;
+    private debugLogger: DebugLogger;
+
+    constructor(debugLogger?: DebugLogger) {
+        // Optional logger to maintain backward compatibility if needed, but we typically inject it
+        this.debugLogger = debugLogger || new DebugLogger();
+    }
 
     /**
      * Apply date filter to the report
@@ -35,19 +42,22 @@ export class FilterManager implements IFilterManager {
      */
     public applyDateFilter(dateRange: IDateRange, host: powerbi.extensibility.visual.IVisualHost): void {
         try {
+            const startIso = dateRange.startDate.toISOString();
+            const endIso = dateRange.endDate.toISOString();
+            
+            // Log entry as required by requirements
+            // ApplyFilter: mode=DateRange, type=Custom, uiStart=..., uiEnd=..., appliedStart=..., appliedEnd=..., filterJson=...
+            // Note: We don't have explicit "SelectionMode" here, but we have range.type.
+            const logMessage = `ApplyFilter: type=${dateRange.type}, uiStart=${dateRange.startDate.toString()}, uiEnd=${dateRange.endDate.toString()}, appliedStart=${startIso}, appliedEnd=${endIso}`;
+            this.debugLogger.logInfo(logMessage);
+
             if (!this.dateColumnTarget || !this.dateColumnName || !this.tableQualifiedName) {
-                console.warn("No date column available for filtering");
+                this.debugLogger.logWarning("No date column available for filtering");
                 return;
             }
 
             if (!this.isValidDateRange(dateRange)) {
-                console.error("Invalid date range provided for filtering");
-                return;
-            }
-
-            // Check if filter is identical to last applied
-            if (this.isSameDateRange(dateRange, this.lastAppliedRange)) {
-                console.log("Filter is identical to last applied, skipping.");
+                this.debugLogger.logError("Invalid date range provided for filtering");
                 return;
             }
 
@@ -62,22 +72,31 @@ export class FilterManager implements IFilterManager {
                 conditions: [
                     {
                         operator: "GreaterThanOrEqual",
-                        value: dateRange.startDate.toISOString()
+                        value: startIso
                     },
                     {
                         operator: "LessThanOrEqual",
-                        value: dateRange.endDate.toISOString()
+                        value: endIso
                     }
                 ]
             };
+
+            // Log filter JSON
+            this.debugLogger.logInfo(`FilterJSON: ${JSON.stringify(filter)}`);
+
+            // Check if filter is identical to last applied
+            if (this.isSameDateRange(dateRange, this.lastAppliedRange)) {
+                this.debugLogger.logInfo("Filter is identical to last applied, skipping applyJsonFilter.");
+                return;
+            }
 
             // Apply the filter
             host.applyJsonFilter(filter, "general", "filter", FilterAction.merge);
 
             this.lastAppliedRange = { ...dateRange }; // Store copy
-            console.log(`Applied date filter: ${dateRange.startDate.toDateString()} to ${dateRange.endDate.toDateString()}`);
+            this.debugLogger.logInfo(`Applied date filter successfully`);
         } catch (error) {
-            console.error("Error applying date filter:", error);
+            this.debugLogger.logError(`Error applying date filter: ${error}`);
         }
     }
 
@@ -88,7 +107,7 @@ export class FilterManager implements IFilterManager {
     public clearFilters(host: powerbi.extensibility.visual.IVisualHost): void {
         try {
             if (this.lastAppliedRange === null) {
-                console.log("No filters to clear.");
+                this.debugLogger.logInfo("No filters to clear.");
                 return;
             }
 
@@ -96,9 +115,9 @@ export class FilterManager implements IFilterManager {
             host.applyJsonFilter(null as any, "general", "filter", FilterAction.remove);
 
             this.lastAppliedRange = null;
-            console.log("Cleared all date filters");
+            this.debugLogger.logInfo("Cleared all date filters");
         } catch (error) {
-            console.error("Error clearing filters:", error);
+            this.debugLogger.logError(`Error clearing filters: ${error}`);
         }
     }
 
