@@ -62,9 +62,13 @@ export interface IUIManager {
 
     /**
      * Apply visual styling based on settings
-     * @param primaryColor Primary color for styling
-     * @param secondaryColor Secondary color for styling
-     * @param fontSize Font size for text
      */
-    applyStyles(primaryColor: string, secondaryColor: string, fontSize: number): void;
+    applyStyles(
+        primaryColor: string, 
+        secondaryColor: string, 
+        fontSize: number,
+        rangeSelectorStyles: { fontSize: number, fontFamily: string, color: string },
+        hierarchyStyles: { fontSize: number, fontFamily: string, color: string },
+        buttonStyles: { fontSize: number, fontFamily: string, color: string }
+    ): void;
 }

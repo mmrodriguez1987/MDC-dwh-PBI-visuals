@@ -259,11 +259,15 @@ export class UIManager implements IUIManager {
 
     /**
      * Apply visual styling based on settings
-     * @param primaryColor Primary color for styling
-     * @param secondaryColor Secondary color for styling
-     * @param fontSize Font size for text
      */
-    public applyStyles(primaryColor: string, secondaryColor: string, fontSize: number): void {
+    public applyStyles(
+        primaryColor: string, 
+        secondaryColor: string, 
+        fontSize: number,
+        rangeSelectorStyles: { fontSize: number, fontFamily: string, color: string },
+        hierarchyStyles: { fontSize: number, fontFamily: string, color: string },
+        buttonStyles: { fontSize: number, fontFamily: string, color: string }
+    ): void {
         try {
             // Reuse existing style element if it exists
             let style = document.getElementById('date-slicer-styles');
@@ -318,7 +322,9 @@ export class UIManager implements IUIManager {
                     padding: 8px;
                     border: 1px solid #ccc;
                     border-radius: 4px;
-                    font-size: ${fontSize}px !important;
+                    font-size: ${rangeSelectorStyles.fontSize}px !important;
+                    font-family: ${rangeSelectorStyles.fontFamily} !important;
+                    color: ${rangeSelectorStyles.color} !important;
                     transition: border-color 0.3s ease;
                 }
 
@@ -356,7 +362,8 @@ export class UIManager implements IUIManager {
                     padding: 12px;
                     border: none;
                     border-radius: 4px;
-                    font-size: ${fontSize}px !important;
+                    font-size: ${buttonStyles.fontSize}px !important;
+                    font-family: ${buttonStyles.fontFamily} !important;
                     font-weight: 500;
                     cursor: pointer;
                     transition: all 0.3s ease;
@@ -364,22 +371,24 @@ export class UIManager implements IUIManager {
 
                 .btn-primary {
                     background: ${primaryColor} !important;
-                    color: white !important;
+                    color: ${buttonStyles.color} !important;
                 }
 
                 .btn-primary:hover {
                     background: ${secondaryColor} !important;
                     transform: translateY(-1px);
+                    color: ${buttonStyles.color} !important;
                 }
 
                 .btn-secondary {
                     background: #6c757d !important;
-                    color: white !important;
+                    color: ${buttonStyles.color} !important;
                 }
 
                 .btn-secondary:hover {
                     background: #545b62 !important;
                     transform: translateY(-1px);
+                    color: ${buttonStyles.color} !important;
                 }
 
                 .btn:disabled {
@@ -421,21 +430,23 @@ export class UIManager implements IUIManager {
 
                 /* Hierarchy specific styles */
                 .hierarchy-container {
-                    font-size: ${fontSize}px !important;
+                    font-size: ${hierarchyStyles.fontSize}px !important;
+                    font-family: ${hierarchyStyles.fontFamily} !important;
                 }
 
                 .hierarchy-section h4 {
                     color: ${primaryColor} !important;
-                    font-size: ${fontSize + 2}px !important;
+                    font-size: ${hierarchyStyles.fontSize + 2}px !important;
                 }
 
                 .hierarchy-apply-btn {
                     background: ${primaryColor} !important;
-                    color: white !important;
+                    color: ${buttonStyles.color} !important;
                     padding: 12px;
                     border: none;
                     border-radius: 4px;
-                    font-size: ${fontSize}px !important;
+                    font-size: ${buttonStyles.fontSize}px !important;
+                    font-family: ${buttonStyles.fontFamily} !important;
                     cursor: pointer;
                     transition: all 0.3s ease;
                 }
@@ -446,11 +457,12 @@ export class UIManager implements IUIManager {
 
                 .hierarchy-clear-btn {
                     background: #6c757d !important;
-                    color: white !important;
+                    color: ${buttonStyles.color} !important;
                     padding: 12px;
                     border: none;
                     border-radius: 4px;
-                    font-size: ${fontSize}px !important;
+                    font-size: ${buttonStyles.fontSize}px !important;
+                    font-family: ${buttonStyles.fontFamily} !important;
                     cursor: pointer;
                     transition: all 0.3s ease;
                 }
@@ -497,7 +509,9 @@ export class UIManager implements IUIManager {
 
                 .tree-label {
                     flex: 1;
-                    font-size: ${fontSize}px !important;
+                    font-size: ${hierarchyStyles.fontSize}px !important;
+                    font-family: ${hierarchyStyles.fontFamily} !important;
+                    color: ${hierarchyStyles.color} !important;
                     user-select: none;
                 }
 
@@ -545,7 +559,7 @@ export class UIManager implements IUIManager {
             // Only update if changed to avoid unnecessary reflows
             if (style.textContent !== newCss) {
                 style.textContent = newCss;
-                console.log("Applied new styles with colors:", primaryColor, secondaryColor, "and font size:", fontSize);
+                console.log("Applied new styles");
             }
 
         } catch (error) {

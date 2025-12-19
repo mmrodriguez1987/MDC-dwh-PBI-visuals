@@ -70,6 +70,7 @@ export class Visual implements IVisual {
     private isInitialized: boolean = false;
     private currentSettingsJson: string = "";
     private cachedFormattingModel: FormattingModel | null = null;
+    private hasAppliedDefaultFilter: boolean = false;
 
     constructor(options: VisualConstructorOptions) {
         try {
@@ -85,7 +86,7 @@ export class Visual implements IVisual {
             this.debugLogger = new DebugLogger();
             this.dateRangeCalculator = new DateRangeCalculator();
             this.hierarchyManager = new DateHierarchyManager(this.debugLogger);
-            this.filterManager = new FilterManager();
+            this.filterManager = new FilterManager(this.debugLogger);
             this.uiManager = new UIManager(this.target, this.dateRangeCalculator, this.hierarchyManager, this.debugLogger);
 
             // Set up UI event handlers
@@ -146,7 +147,31 @@ export class Visual implements IVisual {
                 this.applySettings();
             }
 
-            // Set default date range if none is set
+            // Handle Default Range on Load
+            // Check if we need to apply the default filter (only on first load, if a date column exists, and no other filters are active)
+            if (!this.hasAppliedDefaultFilter) {
+                // Check if date column is valid
+                const hasDateColumn = options.dataViews && options.dataViews[0] && this.filterManager.hasDateColumn(options.dataViews[0]);
+                
+                // Check if there are existing filters (from other visuals or saved state)
+                // Note: options.jsonFilters contains filters applied to this visual
+                const hasExistingFilters = options.jsonFilters && options.jsonFilters.length > 0;
+
+                if (hasDateColumn && !hasExistingFilters) {
+                    this.debugLogger.logInfo("First load with date column and no existing filters: Applying Default Range.");
+                    
+                    // We need to apply the filter, not just update the UI
+                    this.applyDefaultDateRange();
+                } else if (!hasDateColumn) {
+                    this.debugLogger.logWarning("First load but no date column bound: Skipping Default Range application.");
+                } else {
+                    this.debugLogger.logInfo("First load but filters already exist: Skipping Default Range application.");
+                }
+                
+                this.hasAppliedDefaultFilter = true;
+            }
+
+            // Set default date range if none is set (Fall back for UI display only, do not apply filter repeatedly)
             if (!this.currentDateRange) {
                 this.setDefaultDateRange();
             }
@@ -333,7 +358,22 @@ export class Visual implements IVisual {
             this.uiManager.applyStyles(
                 settings.primaryColor.value.value,
                 settings.secondaryColor.value.value,
-                settings.fontSize.value
+                settings.fontSize.value,
+                {
+                    fontSize: settings.rangeSelectorFontSize.value,
+                    fontFamily: settings.rangeSelectorFontFamily.value,
+                    color: settings.rangeSelectorFontColor.value.value
+                },
+                {
+                    fontSize: settings.hierarchyFontSize.value,
+                    fontFamily: settings.hierarchyFontFamily.value,
+                    color: settings.hierarchyFontColor.value.value
+                },
+                {
+                    fontSize: settings.buttonsFontSize.value,
+                    fontFamily: settings.buttonsFontFamily.value,
+                    color: settings.buttonsFontColor.value.value
+                }
             );
 
             // Toggle debug information
@@ -355,7 +395,36 @@ export class Visual implements IVisual {
     }
 
     /**
-     * Set the default date range based on settings
+     * Apply default date range filter (Updates UI AND applies filter to PBI)
+     */
+    private applyDefaultDateRange(): void {
+        try {
+            if (!this.formattingSettings) return;
+
+            const defaultRangeType = this.formattingSettings.dateSlicer.defaultRange.value.value as DateRangeType;
+            
+            // Skip if custom, as we don't have start/end dates for "default custom"
+            if (defaultRangeType === DateRangeType.Custom) {
+                return;
+            }
+
+            const dateRange = this.dateRangeCalculator.calculateDateRange(defaultRangeType);
+
+            this.currentDateRange = dateRange;
+            this.uiManager.updateDateRangeDisplay(dateRange);
+            this.uiManager.setSelectedRangeType(defaultRangeType);
+
+            // Apply filter to Power BI
+            this.filterManager.applyDateFilter(dateRange, this.host);
+
+            this.debugLogger.logInfo(`Default date range filter applied: ${defaultRangeType}`);
+        } catch (error) {
+            this.debugLogger.logError(`Error applying default date range: ${error}`);
+        }
+    }
+
+    /**
+     * Set the default date range based on settings (Updates UI Only)
      */
     private setDefaultDateRange(): void {
         try {
