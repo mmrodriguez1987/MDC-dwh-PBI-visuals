@@ -14,6 +14,7 @@
 import powerbi from "powerbi-visuals-api";
 import { IDateRange } from "../settings";
 import { IFilterManager } from "../interfaces/IFilterManager";
+import { DebugLogger } from "./DebugLogger";
 
 import FilterAction = powerbi.FilterAction;
 
@@ -26,6 +27,13 @@ export class FilterManager implements IFilterManager {
     private dateColumnTarget: powerbi.data.ISQExpr | null = null;
     private dateColumnName: string | null = null;
     private tableQualifiedName: string | null = null;
+    private lastAppliedRange: IDateRange | null = null;
+    private debugLogger: DebugLogger;
+
+    constructor(debugLogger?: DebugLogger) {
+        // Optional logger to maintain backward compatibility if needed, but we typically inject it
+        this.debugLogger = debugLogger || new DebugLogger();
+    }
 
     /**
      * Apply date filter to the report
@@ -34,13 +42,22 @@ export class FilterManager implements IFilterManager {
      */
     public applyDateFilter(dateRange: IDateRange, host: powerbi.extensibility.visual.IVisualHost): void {
         try {
+            const startIso = dateRange.startDate.toISOString();
+            const endIso = dateRange.endDate.toISOString();
+            
+            // Log entry as required by requirements
+            // ApplyFilter: mode=DateRange, type=Custom, uiStart=..., uiEnd=..., appliedStart=..., appliedEnd=..., filterJson=...
+            // Note: We don't have explicit "SelectionMode" here, but we have range.type.
+            const logMessage = `ApplyFilter: type=${dateRange.type}, uiStart=${dateRange.startDate.toString()}, uiEnd=${dateRange.endDate.toString()}, appliedStart=${startIso}, appliedEnd=${endIso}`;
+            this.debugLogger.logInfo(logMessage);
+
             if (!this.dateColumnTarget || !this.dateColumnName || !this.tableQualifiedName) {
-                console.warn("No date column available for filtering");
+                this.debugLogger.logWarning("No date column available for filtering");
                 return;
             }
 
             if (!this.isValidDateRange(dateRange)) {
-                console.error("Invalid date range provided for filtering");
+                this.debugLogger.logError("Invalid date range provided for filtering");
                 return;
             }
 
@@ -55,21 +72,31 @@ export class FilterManager implements IFilterManager {
                 conditions: [
                     {
                         operator: "GreaterThanOrEqual",
-                        value: dateRange.startDate.toISOString()
+                        value: startIso
                     },
                     {
                         operator: "LessThanOrEqual",
-                        value: dateRange.endDate.toISOString()
+                        value: endIso
                     }
                 ]
             };
 
+            // Log filter JSON
+            this.debugLogger.logInfo(`FilterJSON: ${JSON.stringify(filter)}`);
+
+            // Check if filter is identical to last applied
+            if (this.isSameDateRange(dateRange, this.lastAppliedRange)) {
+                this.debugLogger.logInfo("Filter is identical to last applied, skipping applyJsonFilter.");
+                return;
+            }
+
             // Apply the filter
             host.applyJsonFilter(filter, "general", "filter", FilterAction.merge);
-            
-            console.log(`Applied date filter: ${dateRange.startDate.toDateString()} to ${dateRange.endDate.toDateString()}`);
+
+            this.lastAppliedRange = { ...dateRange }; // Store copy
+            this.debugLogger.logInfo(`Applied date filter successfully`);
         } catch (error) {
-            console.error("Error applying date filter:", error);
+            this.debugLogger.logError(`Error applying date filter: ${error}`);
         }
     }
 
@@ -79,12 +106,18 @@ export class FilterManager implements IFilterManager {
      */
     public clearFilters(host: powerbi.extensibility.visual.IVisualHost): void {
         try {
+            if (this.lastAppliedRange === null) {
+                this.debugLogger.logInfo("No filters to clear.");
+                return;
+            }
+
             // Simply apply null to remove all filters
             host.applyJsonFilter(null as any, "general", "filter", FilterAction.remove);
-            
-            console.log("Cleared all date filters");
+
+            this.lastAppliedRange = null;
+            this.debugLogger.logInfo("Cleared all date filters");
         } catch (error) {
-            console.error("Error clearing filters:", error);
+            this.debugLogger.logError(`Error clearing filters: ${error}`);
         }
     }
 
@@ -100,19 +133,19 @@ export class FilterManager implements IFilterManager {
             }
 
             // Look for date column in the data view
-            const dateColumn = dataView.metadata.columns.find(column => 
+            const dateColumn = dataView.metadata.columns.find(column =>
                 column.type && column.type.dateTime
             );
 
             if (dateColumn && dateColumn.expr) {
                 this.dateColumnTarget = dateColumn.expr;
                 this.dateColumnName = dateColumn.displayName || "Date";
-                
+
                 // Extract table name from the expression
                 if (dateColumn.expr && (dateColumn.expr as any).source) {
                     this.tableQualifiedName = (dateColumn.expr as any).source.entity || "Table";
                 }
-                
+
                 return true;
             }
 
@@ -129,10 +162,20 @@ export class FilterManager implements IFilterManager {
      * @returns True if valid, false otherwise
      */
     private isValidDateRange(dateRange: IDateRange): boolean {
-        return dateRange && 
-               dateRange.startDate instanceof Date && 
-               dateRange.endDate instanceof Date &&
-               dateRange.startDate <= dateRange.endDate;
+        return dateRange &&
+            dateRange.startDate instanceof Date &&
+            dateRange.endDate instanceof Date &&
+            dateRange.startDate <= dateRange.endDate;
+    }
+
+    /**
+     * Check if two date ranges are effectively the same
+     */
+    private isSameDateRange(range1: IDateRange | null, range2: IDateRange | null): boolean {
+        if (!range1 || !range2) return false;
+        return range1.startDate.getTime() === range2.startDate.getTime() &&
+            range1.endDate.getTime() === range2.endDate.getTime() &&
+            range1.type === range2.type;
     }
 
     /**

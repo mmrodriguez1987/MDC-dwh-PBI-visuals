@@ -1,144 +1,180 @@
 {
-    "dataRoles": [
-        {
-            "displayName": "Date Column",
-            "name": "dateColumn",
-            "kind": "Grouping"
-        }
-    ],
-    "objects": {
-        "dateSlicer": {
-            "displayName": "Date Slicer",
-            "properties": {
-                "selectionMode": {
-                    "displayName": "Selection Mode",
-                    "type": {
-                        "enumeration": [
-                            {
-                                "displayName": "Date Range",
-                                "value": "range"
-                            },
-                            {
-                                "displayName": "Date Hierarchy", 
-                                "value": "hierarchy"
-                            }
-                        ]
-                    }
-                },
-                "hierarchyFormat": {
-                    "displayName": "Hierarchy Format",
-                    "type": {
-                        "enumeration": [
-                            {
-                                "displayName": "Year → Month → Day",
-                                "value": "YearMonthDay"
-                            },
-                            {
-                                "displayName": "Year → Quarter → Month → Day",
-                                "value": "QuarterMonthDay"
-                            }
-                        ]
-                    }
-                },
-                "allowMultipleSelection": {
-                    "displayName": "Allow Multiple Selections",
-                    "type": {
-                        "bool": true
-                    }
-                },
-                "hierarchySortOrder": {
-                    "displayName": "Date Sort Order",
-                    "type": {
-                        "enumeration": [
-                            {
-                                "displayName": "Ascending (Oldest First)",
-                                "value": "asc"
-                            },
-                            {
-                                "displayName": "Descending (Newest First)",
-                                "value": "desc"
-                            }
-                        ]
-                    }
-                },
-                "defaultRange": {
-                    "displayName": "Default Range",
-                    "type": {
-                        "enumeration": [
-                            {
-                                "displayName": "Last 2 Days",
-                                "value": "last2days"
-                            },
-                            {
-                                "displayName": "Last 7 Days",
-                                "value": "last7days"
-                            },
-                            {
-                                "displayName": "Last 30 Days",
-                                "value": "last30days"
-                            },
-                            {
-                                "displayName": "Last 90 Days",
-                                "value": "last90days"
-                            },
-                            {
-                                "displayName": "Custom",
-                                "value": "custom"
-                            }
-                        ]
-                    }
-                },
-                "debugMode": {
-                    "displayName": "Enable Debug Mode",
-                    "type": {
-                        "bool": true
-                    }
-                },
-                "primaryColor": {
-                    "displayName": "Primary Color",
-                    "type": {
-                        "fill": {
-                            "solid": {
-                                "color": true
-                            }
-                        }
-                    }
-                },
-                "secondaryColor": {
-                    "displayName": "Secondary Color", 
-                    "type": {
-                        "fill": {
-                            "solid": {
-                                "color": true
-                            }
-                        }
-                    }
-                },
-                "fontSize": {
-                    "displayName": "Font Size",
-                    "type": {
-                        "numeric": true
-                    }
-                }
+  "dataRoles": [
+    {
+      "displayName": "Date Column",
+      "name": "dateColumn",
+      "kind": "Grouping"
+    }
+  ],
+  "objects": {
+    "dateSlicer": {
+      "displayName": "Date Slicer",
+      "properties": {
+        "selectionMode": {
+          "displayName": "Selection Mode",
+          "type": {
+            "enumeration": [
+              {
+                "displayName": "Date Range",
+                "value": "range"
+              },
+              {
+                "displayName": "Date Hierarchy",
+                "value": "hierarchy"
+              }
+            ]
+          }
+        },
+        "hierarchyFormat": {
+          "displayName": "Hierarchy Format",
+          "type": {
+            "enumeration": [
+              {
+                "displayName": "Year → Month → Day",
+                "value": "YearMonthDay"
+              },
+              {
+                "displayName": "Year → Quarter → Month → Day",
+                "value": "QuarterMonthDay"
+              }
+            ]
+          }
+        },
+        "allowMultipleSelection": {
+          "displayName": "Allow Multiple Selections",
+          "type": {
+            "bool": true
+          }
+        },
+        "hierarchySortOrder": {
+          "displayName": "Date Sort Order",
+          "type": {
+            "enumeration": [
+              {
+                "displayName": "Ascending (Oldest First)",
+                "value": "asc"
+              },
+              {
+                "displayName": "Descending (Newest First)",
+                "value": "desc"
+              }
+            ]
+          }
+        },
+        "defaultRange": {
+          "displayName": "Default Range",
+          "type": {
+            "enumeration": [
+              {
+                "displayName": "Last 2 Days",
+                "value": "last2days"
+              },
+              {
+                "displayName": "Last 7 Days",
+                "value": "last7days"
+              },
+              {
+                "displayName": "Last 30 Days",
+                "value": "last30days"
+              },
+              {
+                "displayName": "Last 90 Days",
+                "value": "last90days"
+              },
+              {
+                "displayName": "Custom",
+                "value": "custom"
+              }
+            ]
+          }
+        },
+        "debugMode": {
+          "displayName": "Enable Debug Mode",
+          "type": {
+            "bool": true
+          }
+        },
+        "primaryColor": {
+          "displayName": "Primary Color",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
             }
-        }
-    },
-    "dataViewMappings": [
-        {
-            "categorical": {
-                "categories": {
-                    "for": {
-                        "in": "dateColumn"
-                    },
-                    "dataReductionAlgorithm": {
-                        "top": {}
-                    }
-                }
+          }
+        },
+        "secondaryColor": {
+          "displayName": "Secondary Color",
+          "type": {
+            "fill": {
+              "solid": {
+                "color": true
+              }
             }
+          }
+        },
+        "fontSize": {
+          "displayName": "Global Font Size",
+          "type": {
+            "numeric": true
+          }
+        },
+        "rangeSelectorFontSize": {
+          "displayName": "Dropdown Font Size",
+          "type": { "numeric": true }
+        },
+        "rangeSelectorFontFamily": {
+          "displayName": "Dropdown Font Family",
+          "type": { "formatting": { "fontFamily": true } }
+        },
+        "rangeSelectorFontColor": {
+          "displayName": "Dropdown Font Color",
+          "type": { "fill": { "solid": { "color": true } } }
+        },
+        "hierarchyFontSize": {
+          "displayName": "Hierarchy Font Size",
+          "type": { "numeric": true }
+        },
+        "hierarchyFontFamily": {
+          "displayName": "Hierarchy Font Family",
+          "type": { "formatting": { "fontFamily": true } }
+        },
+        "hierarchyFontColor": {
+          "displayName": "Hierarchy Font Color",
+          "type": { "fill": { "solid": { "color": true } } }
+        },
+        "buttonsFontSize": {
+          "displayName": "Buttons Font Size",
+          "type": { "numeric": true }
+        },
+        "buttonsFontFamily": {
+          "displayName": "Buttons Font Family",
+          "type": { "formatting": { "fontFamily": true } }
+        },
+        "buttonsFontColor": {
+          "displayName": "Buttons Font Color",
+          "type": { "fill": { "solid": { "color": true } } }
         }
-    ],
-    "privileges": [],
-    "supportsHighlight": false,
-    "supportsKeyboardFocus": true,
-    "supportsMultiVisualSelection": false
+      }
+    }
+  },
+  "dataViewMappings": [
+    {
+      "categorical": {
+        "categories": {
+          "for": {
+            "in": "dateColumn"
+          },
+          "dataReductionAlgorithm": {
+            "top": {}
+          }
+        }
+      }
+    }
+  ],
+  "privileges": [],
+  "supportsHighlight": false,
+  "supportsKeyboardFocus": true,
+  "supportsMultiVisualSelection": false
 }

@@ -28,12 +28,12 @@ export class UIManager implements IUIManager {
     private dateRangeCalculator: DateRangeCalculator;
     private hierarchyManager: DateHierarchyManager;
     private debugLogger: DebugLogger;
-    
+
     // Current mode state
     private currentMode: SelectionMode = SelectionMode.Range;
     private currentHierarchyFormat: DateHierarchyFormat = DateHierarchyFormat.YearMonthDay;
     private hierarchySortOrder: string = 'asc'; // Default sort order
-    
+
     // UI Elements - Range Mode
     private dateRangeDisplay: HTMLElement | null = null;
     private debugPanel: HTMLElement | null = null;
@@ -73,10 +73,12 @@ export class UIManager implements IUIManager {
      */
     public createUI(): void {
         try {
-            // Clear existing content safely
-            while (this.container.firstChild) {
-                this.container.removeChild(this.container.firstChild);
+            // Check if UI already exists to avoid unnecessary reconstruction
+            if (this.container.children.length > 0) {
+                this.debugLogger.logInfo("UI already exists, skipping creation");
+                return;
             }
+
             this.container.className = 'date-slicer-container';
 
             // Create main layout
@@ -103,25 +105,41 @@ export class UIManager implements IUIManager {
             const startDateStr = this.dateRangeCalculator.formatDate(dateRange.startDate);
             const endDateStr = this.dateRangeCalculator.formatDate(dateRange.endDate);
             const rangeTypeStr = this.dateRangeCalculator.getRangeTypeDisplayText(dateRange.type);
+            const dateRangeText = `${startDateStr} - ${endDateStr}`;
 
-            // Clear existing content
-            this.dateRangeDisplay.textContent = '';
+            // Check if content actually changed to avoid unnecessary DOM updates
+            const currentRangeType = this.dateRangeDisplay.querySelector('.range-type');
+            const currentDateRange = this.dateRangeDisplay.querySelector('.date-range');
 
-            // Create elements safely
-            const rangeInfo = document.createElement('div');
-            rangeInfo.className = 'range-info';
+            if (currentRangeType && currentDateRange &&
+                currentRangeType.textContent === rangeTypeStr &&
+                currentDateRange.textContent === dateRangeText) {
+                return;
+            }
 
-            const rangeType = document.createElement('span');
-            rangeType.className = 'range-type';
-            rangeType.textContent = rangeTypeStr;
+            // Reuse existing elements if they exist
+            if (currentRangeType && currentDateRange) {
+                currentRangeType.textContent = rangeTypeStr;
+                currentDateRange.textContent = dateRangeText;
+            } else {
+                // Clear and recreate only if structure is missing (fallback)
+                this.dateRangeDisplay.textContent = '';
 
-            const dateRangeSpan = document.createElement('span');
-            dateRangeSpan.className = 'date-range';
-            dateRangeSpan.textContent = `${startDateStr} - ${endDateStr}`;
+                const rangeInfo = document.createElement('div');
+                rangeInfo.className = 'range-info';
 
-            rangeInfo.appendChild(rangeType);
-            rangeInfo.appendChild(dateRangeSpan);
-            this.dateRangeDisplay.appendChild(rangeInfo);
+                const rangeType = document.createElement('span');
+                rangeType.className = 'range-type';
+                rangeType.textContent = rangeTypeStr;
+
+                const dateRangeSpan = document.createElement('span');
+                dateRangeSpan.className = 'date-range';
+                dateRangeSpan.textContent = dateRangeText;
+
+                rangeInfo.appendChild(rangeType);
+                rangeInfo.appendChild(dateRangeSpan);
+                this.dateRangeDisplay.appendChild(rangeInfo);
+            }
 
             this.debugLogger.logInfo(`Updated date range display: ${startDateStr} to ${endDateStr}`);
         } catch (error) {
@@ -136,37 +154,32 @@ export class UIManager implements IUIManager {
      */
     public toggleDebugInfo(show: boolean, debugInfo?: string[]): void {
         try {
-            console.log("UIManager.toggleDebugInfo called with show:", show);
-            
             if (!this.debugPanel) {
-                console.log("Debug panel not found, creating it");
                 this.createDebugPanel();
-                if (!this.debugPanel) {
-                    console.error("Failed to create debug panel");
-                    return;
-                }
+                if (!this.debugPanel) return;
             }
 
             if (show) {
                 this.debugPanel.style.display = 'block';
                 this.debugPanel.style.opacity = '1';
-                console.log("Debug panel shown");
-                
+
                 const logs = debugInfo || this.debugLogger.getLogs();
-                
-                // Clear existing content safely
-                while (this.debugPanel.firstChild) {
-                    this.debugPanel.removeChild(this.debugPanel.firstChild);
+
+                // Efficiently update content
+                let debugContent = this.debugPanel.querySelector('.debug-content');
+                if (!debugContent) {
+                    const debugHeader = document.createElement('div');
+                    debugHeader.className = 'debug-header';
+                    debugHeader.textContent = 'Debug Information';
+                    this.debugPanel.appendChild(debugHeader);
+
+                    debugContent = document.createElement('div');
+                    debugContent.className = 'debug-content';
+                    this.debugPanel.appendChild(debugContent);
                 }
 
-                // Create debug header
-                const debugHeader = document.createElement('div');
-                debugHeader.className = 'debug-header';
-                debugHeader.textContent = 'Debug Information';
-
-                // Create debug content container
-                const debugContent = document.createElement('div');
-                debugContent.className = 'debug-content';
+                // Clear content
+                debugContent.textContent = '';
 
                 // Add current timestamp
                 const timestamp = new Date().toLocaleTimeString();
@@ -175,32 +188,21 @@ export class UIManager implements IUIManager {
                 timestampLine.textContent = `Last updated: ${timestamp}`;
                 debugContent.appendChild(timestampLine);
 
-                // Add log entries
+                // Add log entries using a document fragment for batch insertion
+                const fragment = document.createDocumentFragment();
                 logs.forEach(log => {
                     const debugLine = document.createElement('div');
                     debugLine.className = 'debug-line';
                     debugLine.textContent = log;
-                    debugContent.appendChild(debugLine);
+                    fragment.appendChild(debugLine);
                 });
+                debugContent.appendChild(fragment);
 
-                this.debugPanel.appendChild(debugHeader);
-                this.debugPanel.appendChild(debugContent);
-                
-                // Add visual feedback
-                this.debugPanel.style.border = '2px solid #28a745';
-                setTimeout(() => {
-                    if (this.debugPanel) {
-                        this.debugPanel.style.border = '1px solid #dee2e6';
-                    }
-                }, 1000);
-                
             } else {
                 this.debugPanel.style.display = 'none';
-                console.log("Debug panel hidden");
             }
         } catch (error) {
             this.debugLogger.logError(`Failed to toggle debug info: ${error}`);
-            console.error("Error toggling debug info:", error);
         }
     }
 
@@ -211,6 +213,12 @@ export class UIManager implements IUIManager {
         try {
             // Range selector change handler
             if (this.rangeSelector) {
+                // Remove existing listeners to prevent duplication if called multiple times
+                // Note: In a real scenario, we'd need named functions to removeEventListener, 
+                // but here we rely on createUI guarding against recreation.
+                // For safety, we can clone and replace the node to strip listeners if we were re-initializing,
+                // but since createUI guards, we assume setupEventHandlers is called once per creation.
+
                 this.rangeSelector.addEventListener('change', () => {
                     this.handleRangeSelectionChange();
                 });
@@ -251,24 +259,25 @@ export class UIManager implements IUIManager {
 
     /**
      * Apply visual styling based on settings
-     * @param primaryColor Primary color for styling
-     * @param secondaryColor Secondary color for styling
-     * @param fontSize Font size for text
      */
-    public applyStyles(primaryColor: string, secondaryColor: string, fontSize: number): void {
+    public applyStyles(
+        primaryColor: string, 
+        secondaryColor: string, 
+        fontSize: number,
+        rangeSelectorStyles: { fontSize: number, fontFamily: string, color: string },
+        hierarchyStyles: { fontSize: number, fontFamily: string, color: string },
+        buttonStyles: { fontSize: number, fontFamily: string, color: string }
+    ): void {
         try {
-            console.log("UIManager.applyStyles called with:", { primaryColor, secondaryColor, fontSize });
-            
-            // Remove existing style element if it exists
-            const oldStyle = document.getElementById('date-slicer-styles');
-            if (oldStyle) {
-                oldStyle.remove();
-                console.log("Removed existing style element");
+            // Reuse existing style element if it exists
+            let style = document.getElementById('date-slicer-styles');
+            if (!style) {
+                style = document.createElement('style');
+                style.id = 'date-slicer-styles';
+                document.head.appendChild(style);
             }
-            
-            const style = document.createElement('style');
-            style.id = 'date-slicer-styles';
-            style.textContent = `
+
+            const newCss = `
                 .date-slicer-container {
                     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
                     font-size: ${fontSize}px !important;
@@ -313,7 +322,9 @@ export class UIManager implements IUIManager {
                     padding: 8px;
                     border: 1px solid #ccc;
                     border-radius: 4px;
-                    font-size: ${fontSize}px !important;
+                    font-size: ${rangeSelectorStyles.fontSize}px !important;
+                    font-family: ${rangeSelectorStyles.fontFamily} !important;
+                    color: ${rangeSelectorStyles.color} !important;
                     transition: border-color 0.3s ease;
                 }
 
@@ -351,7 +362,8 @@ export class UIManager implements IUIManager {
                     padding: 12px;
                     border: none;
                     border-radius: 4px;
-                    font-size: ${fontSize}px !important;
+                    font-size: ${buttonStyles.fontSize}px !important;
+                    font-family: ${buttonStyles.fontFamily} !important;
                     font-weight: 500;
                     cursor: pointer;
                     transition: all 0.3s ease;
@@ -359,22 +371,24 @@ export class UIManager implements IUIManager {
 
                 .btn-primary {
                     background: ${primaryColor} !important;
-                    color: white !important;
+                    color: ${buttonStyles.color} !important;
                 }
 
                 .btn-primary:hover {
                     background: ${secondaryColor} !important;
                     transform: translateY(-1px);
+                    color: ${buttonStyles.color} !important;
                 }
 
                 .btn-secondary {
                     background: #6c757d !important;
-                    color: white !important;
+                    color: ${buttonStyles.color} !important;
                 }
 
                 .btn-secondary:hover {
                     background: #545b62 !important;
                     transform: translateY(-1px);
+                    color: ${buttonStyles.color} !important;
                 }
 
                 .btn:disabled {
@@ -416,21 +430,23 @@ export class UIManager implements IUIManager {
 
                 /* Hierarchy specific styles */
                 .hierarchy-container {
-                    font-size: ${fontSize}px !important;
+                    font-size: ${hierarchyStyles.fontSize}px !important;
+                    font-family: ${hierarchyStyles.fontFamily} !important;
                 }
 
                 .hierarchy-section h4 {
                     color: ${primaryColor} !important;
-                    font-size: ${fontSize + 2}px !important;
+                    font-size: ${hierarchyStyles.fontSize + 2}px !important;
                 }
 
                 .hierarchy-apply-btn {
                     background: ${primaryColor} !important;
-                    color: white !important;
+                    color: ${buttonStyles.color} !important;
                     padding: 12px;
                     border: none;
                     border-radius: 4px;
-                    font-size: ${fontSize}px !important;
+                    font-size: ${buttonStyles.fontSize}px !important;
+                    font-family: ${buttonStyles.fontFamily} !important;
                     cursor: pointer;
                     transition: all 0.3s ease;
                 }
@@ -441,11 +457,12 @@ export class UIManager implements IUIManager {
 
                 .hierarchy-clear-btn {
                     background: #6c757d !important;
-                    color: white !important;
+                    color: ${buttonStyles.color} !important;
                     padding: 12px;
                     border: none;
                     border-radius: 4px;
-                    font-size: ${fontSize}px !important;
+                    font-size: ${buttonStyles.fontSize}px !important;
+                    font-family: ${buttonStyles.fontFamily} !important;
                     cursor: pointer;
                     transition: all 0.3s ease;
                 }
@@ -492,7 +509,9 @@ export class UIManager implements IUIManager {
 
                 .tree-label {
                     flex: 1;
-                    font-size: ${fontSize}px !important;
+                    font-size: ${hierarchyStyles.fontSize}px !important;
+                    font-family: ${hierarchyStyles.fontFamily} !important;
+                    color: ${hierarchyStyles.color} !important;
                     user-select: none;
                 }
 
@@ -537,17 +556,12 @@ export class UIManager implements IUIManager {
                 }
             `;
 
-            document.head.appendChild(style);
-            console.log("Applied new styles with colors:", primaryColor, secondaryColor, "and font size:", fontSize);
-            
-            // Force a visual refresh by triggering reflow
-            if (this.container) {
-                this.container.style.display = 'none';
-                this.container.offsetHeight; // Force reflow
-                this.container.style.display = '';
-                console.log("Forced container refresh");
+            // Only update if changed to avoid unnecessary reflows
+            if (style.textContent !== newCss) {
+                style.textContent = newCss;
+                console.log("Applied new styles");
             }
-            
+
         } catch (error) {
             this.debugLogger.logError(`Failed to apply styles: ${error}`);
             console.error("Error applying styles:", error);
@@ -576,7 +590,7 @@ export class UIManager implements IUIManager {
      */
     public setSelectedRangeType(rangeType: DateRangeType): void {
         console.log("UIManager.setSelectedRangeType called with:", rangeType);
-        
+
         if (this.rangeSelector) {
             this.rangeSelector.value = rangeType;
             console.log("Range selector value set to:", rangeType);
@@ -606,9 +620,10 @@ export class UIManager implements IUIManager {
 
         this.rangeSelector = document.createElement('select');
         this.rangeSelector.className = 'range-selector';
-        
+
         // Add options safely
         const options = [
+            { value: DateRangeType.LastDay, text: 'Last Day' },
             { value: DateRangeType.Last2Days, text: 'Last 2 Days' },
             { value: DateRangeType.Last7Days, text: 'Last 7 Days' },
             { value: DateRangeType.Last30Days, text: 'Last 30 Days' },
@@ -639,30 +654,30 @@ export class UIManager implements IUIManager {
         // Start date
         const startDateGroup = document.createElement('div');
         startDateGroup.className = 'custom-date-group';
-        
+
         const startLabel = document.createElement('label');
         startLabel.className = 'control-label';
         startLabel.textContent = 'Start Date:';
-        
+
         this.customStartDate = document.createElement('input');
         this.customStartDate.type = 'date';
         this.customStartDate.className = 'custom-date-input';
-        
+
         startDateGroup.appendChild(startLabel);
         startDateGroup.appendChild(this.customStartDate);
 
         // End date
         const endDateGroup = document.createElement('div');
         endDateGroup.className = 'custom-date-group';
-        
+
         const endLabel = document.createElement('label');
         endLabel.className = 'control-label';
         endLabel.textContent = 'End Date:';
-        
+
         this.customEndDate = document.createElement('input');
         this.customEndDate.type = 'date';
         this.customEndDate.className = 'custom-date-input';
-        
+
         endDateGroup.appendChild(endLabel);
         endDateGroup.appendChild(this.customEndDate);
 
@@ -701,7 +716,7 @@ export class UIManager implements IUIManager {
         if (!this.rangeSelector || !this.customDateContainer) return;
 
         const selectedRange = this.rangeSelector.value as DateRangeType;
-        
+
         if (selectedRange === DateRangeType.Custom) {
             this.customDateContainer.classList.add('show');
             this.debugLogger.logInfo("Switched to custom date range mode");
@@ -785,7 +800,7 @@ export class UIManager implements IUIManager {
             console.log("Switching to range mode - hiding hierarchy, showing range controls");
             this.toggleHierarchyControls(false);
             this.showRangeControls(true);
-            
+
             // Add visual feedback
             if (this.container) {
                 this.container.setAttribute('data-mode', 'range');
@@ -795,20 +810,20 @@ export class UIManager implements IUIManager {
             this.debugLogger.logInfo("Activating hierarchy mode");
             console.log("Switching to hierarchy mode - hiding range, showing hierarchy controls");
             this.showRangeControls(false);
-            
+
             console.log("About to call createHierarchyUI()");
             this.createHierarchyUI();
             console.log("createHierarchyUI() completed, hierarchyContainer is:", this.hierarchyContainer);
-            
+
             this.toggleHierarchyControls(true);
-            
+
             // Add visual feedback
             if (this.container) {
                 this.container.setAttribute('data-mode', 'hierarchy');
                 console.log("Set container data-mode to 'hierarchy'");
             }
         }
-        
+
         // Force a visual refresh
         if (this.container) {
             this.container.style.opacity = '0.8';
@@ -936,7 +951,7 @@ export class UIManager implements IUIManager {
 
         // Initialize with current date hierarchy
         this.initializeHierarchyControls();
-        
+
         console.log("createHierarchyUI() completed successfully");
         this.debugLogger.logInfo("Hierarchy UI created successfully");
     }
@@ -984,11 +999,11 @@ export class UIManager implements IUIManager {
                 const yearNode = this.findParentNodeByLevel(node, 'year');
                 const year = yearNode ? parseInt(yearNode.dataset.value!) : new Date().getFullYear();
                 const quarter = parseInt(value!);
-                
+
                 // Calculate start and end months for the quarter
                 const startMonth = (quarter - 1) * 3;
                 const endMonth = quarter * 3 - 1;
-                
+
                 for (let month = startMonth; month <= endMonth; month++) {
                     const daysInMonth = new Date(year, month + 1, 0).getDate();
                     for (let day = 1; day <= daysInMonth; day++) {
@@ -1000,7 +1015,7 @@ export class UIManager implements IUIManager {
                 const yearNode = this.findParentNodeByLevel(node, 'year');
                 const year = yearNode ? parseInt(yearNode.dataset.value!) : new Date().getFullYear();
                 const month = parseInt(value!) - 1; // Month is 0-based
-                
+
                 // Add all days in the month
                 const daysInMonth = new Date(year, month + 1, 0).getDate();
                 for (let day = 1; day <= daysInMonth; day++) {
@@ -1013,7 +1028,7 @@ export class UIManager implements IUIManager {
                 const year = yearNode ? parseInt(yearNode.dataset.value!) : new Date().getFullYear();
                 const month = monthNode ? parseInt(monthNode.dataset.value!) - 1 : 0; // Month is 0-based
                 const day = parseInt(value!);
-                
+
                 selectedDates.push(new Date(year, month, day));
             }
         });
@@ -1027,7 +1042,7 @@ export class UIManager implements IUIManager {
             // For Power BI filtering, we need to create date ranges
             // Group consecutive dates into ranges for efficiency
             const dateRanges = this.groupConsecutiveDates(selectedDates);
-            
+
             console.log(`Grouped into ${dateRanges.length} date ranges:`, dateRanges);
 
             // Apply the filter with all selected dates
@@ -1050,48 +1065,48 @@ export class UIManager implements IUIManager {
      */
     private findParentNodeByLevel(node: HTMLElement, targetLevel: string): HTMLElement | null {
         let current = node.parentElement;
-        
+
         while (current) {
             if (current.classList.contains('tree-node') && current.dataset.level === targetLevel) {
                 return current;
             }
             current = current.parentElement;
         }
-        
+
         return null;
     }
 
     /**
      * Group consecutive dates into ranges for efficient filtering
      */
-    private groupConsecutiveDates(dates: Date[]): {start: Date, end: Date}[] {
+    private groupConsecutiveDates(dates: Date[]): { start: Date, end: Date }[] {
         if (dates.length === 0) return [];
-        
-        const ranges: {start: Date, end: Date}[] = [];
+
+        const ranges: { start: Date, end: Date }[] = [];
         let rangeStart = dates[0];
         let rangeEnd = dates[0];
-        
+
         for (let i = 1; i < dates.length; i++) {
             const currentDate = dates[i];
             const prevDate = dates[i - 1];
-            
+
             // Check if dates are consecutive (difference of 1 day)
             const daysDiff = Math.floor((currentDate.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24));
-            
+
             if (daysDiff === 1) {
                 // Extend current range
                 rangeEnd = currentDate;
             } else {
                 // End current range and start new one
-                ranges.push({start: rangeStart, end: rangeEnd});
+                ranges.push({ start: rangeStart, end: rangeEnd });
                 rangeStart = currentDate;
                 rangeEnd = currentDate;
             }
         }
-        
+
         // Add the last range
-        ranges.push({start: rangeStart, end: rangeEnd});
-        
+        ranges.push({ start: rangeStart, end: rangeEnd });
+
         return ranges;
     }
 
@@ -1178,7 +1193,7 @@ export class UIManager implements IUIManager {
     public setHierarchySortOrder(sortOrder: string): void {
         this.hierarchySortOrder = sortOrder;
         this.debugLogger.logInfo(`Hierarchy sort order set to: ${sortOrder}`);
-        
+
         // Rebuild tree if in hierarchy mode
         if (this.currentMode === SelectionMode.Hierarchy) {
             this.buildHierarchyTree();
@@ -1191,7 +1206,7 @@ export class UIManager implements IUIManager {
     public setHierarchyFormat(format: DateHierarchyFormat): void {
         this.currentHierarchyFormat = format;
         this.debugLogger.logInfo(`Hierarchy format set to: ${format}`);
-        
+
         // Rebuild tree if in hierarchy mode
         if (this.currentMode === SelectionMode.Hierarchy) {
             this.buildHierarchyTree();
@@ -1259,7 +1274,7 @@ export class UIManager implements IUIManager {
             // Expand node
             expandBtn.textContent = '▼';
             childrenContainer.style.display = 'block';
-            
+
             // Load children if not already loaded
             if (childrenContainer.children.length === 0) {
                 this.loadTreeNodeChildren(nodeContainer, level!, value!, sortOrder);
@@ -1276,10 +1291,10 @@ export class UIManager implements IUIManager {
      */
     private loadTreeNodeChildren(nodeContainer: HTMLElement, level: string, value: string, sortOrder: string = 'asc'): void {
         const childrenContainer = nodeContainer.querySelector('.tree-children') as HTMLElement;
-        
+
         // Get current hierarchy format from settings
         const format = this.currentHierarchyFormat;
-        
+
         if (level === 'year') {
             if (format === DateHierarchyFormat.QuarterMonthDay) {
                 // Load quarters for this year
@@ -1289,12 +1304,12 @@ export class UIManager implements IUIManager {
                     { name: 'Q3 (Jul-Sep)', value: 3 },
                     { name: 'Q4 (Oct-Dec)', value: 4 }
                 ];
-                
+
                 // Sort quarters based on setting
                 if (sortOrder === 'desc') {
                     quarters.reverse();
                 }
-                
+
                 quarters.forEach((quarter) => {
                     const quarterNode = this.createTreeNode(quarter.name, quarter.value, 'quarter', new Date(parseInt(value), (quarter.value - 1) * 3, 1), sortOrder);
                     childrenContainer.appendChild(quarterNode);
@@ -1307,12 +1322,12 @@ export class UIManager implements IUIManager {
                     { name: 'July', value: 7 }, { name: 'August', value: 8 }, { name: 'September', value: 9 },
                     { name: 'October', value: 10 }, { name: 'November', value: 11 }, { name: 'December', value: 12 }
                 ];
-                
+
                 // Sort months based on setting
                 if (sortOrder === 'desc') {
                     months.reverse();
                 }
-                
+
                 months.forEach((month) => {
                     const monthNode = this.createTreeNode(month.name, month.value, 'month', new Date(parseInt(value), month.value - 1, 1), sortOrder);
                     childrenContainer.appendChild(monthNode);
@@ -1323,24 +1338,24 @@ export class UIManager implements IUIManager {
             const yearNode = this.findParentNodeByLevel(nodeContainer, 'year');
             const year = yearNode ? parseInt(yearNode.dataset.value!) : parseInt(value);
             const quarter = parseInt(value);
-            
+
             // Calculate months in this quarter
             const startMonth = (quarter - 1) * 3 + 1;
             const endMonth = quarter * 3;
-            
+
             const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
-                              'July', 'August', 'September', 'October', 'November', 'December'];
-            
+                'July', 'August', 'September', 'October', 'November', 'December'];
+
             const months = [];
             for (let monthIndex = startMonth; monthIndex <= endMonth; monthIndex++) {
                 months.push({ name: monthNames[monthIndex - 1], value: monthIndex });
             }
-            
+
             // Sort months based on setting
             if (sortOrder === 'desc') {
                 months.reverse();
             }
-            
+
             months.forEach((month) => {
                 const monthNode = this.createTreeNode(month.name, month.value, 'month', new Date(year, month.value - 1, 1), sortOrder);
                 childrenContainer.appendChild(monthNode);
@@ -1351,17 +1366,17 @@ export class UIManager implements IUIManager {
             const year = yearNode ? parseInt(yearNode.dataset.value!) : parseInt(value);
             const month = parseInt(value);
             const daysInMonth = new Date(year, month, 0).getDate();
-            
+
             const days = [];
             for (let day = 1; day <= daysInMonth; day++) {
                 days.push(day);
             }
-            
+
             // Sort days based on setting
             if (sortOrder === 'desc') {
                 days.reverse();
             }
-            
+
             days.forEach(day => {
                 const dayNode = this.createTreeNode(day.toString(), day, 'day', new Date(year, month - 1, day), sortOrder);
                 childrenContainer.appendChild(dayNode);
@@ -1374,24 +1389,24 @@ export class UIManager implements IUIManager {
      */
     private onNodeSelectionChange(nodeContainer: HTMLElement, isSelected: boolean): void {
         const level = nodeContainer.dataset.level;
-        
+
         if (isSelected) {
             // When selecting a parent node, select all children
             this.selectNodeChildren(nodeContainer, true);
-            
+
             // When selecting a child, check if all siblings are selected to select parent
             this.updateParentSelectionState(nodeContainer);
         } else {
             // When deselecting a parent node, deselect all children
             this.selectNodeChildren(nodeContainer, false);
-            
+
             // When deselecting a child, deselect parent
             this.updateParentSelectionState(nodeContainer);
         }
-        
+
         // Update selection info and apply button state
         this.updateSelectionInfo();
-        
+
         // Enable/disable apply button
         const applyBtn = this.hierarchyApplyButton;
         if (applyBtn) {
@@ -1452,7 +1467,7 @@ export class UIManager implements IUIManager {
         if (!childrenContainer || !childrenContainer.classList.contains('tree-children')) {
             return null;
         }
-        
+
         return childrenContainer.parentElement as HTMLElement;
     }
 
@@ -1482,7 +1497,7 @@ export class UIManager implements IUIManager {
         if (!selectionInfo) return;
 
         const selectedNodes = document.querySelectorAll('.tree-checkbox:checked');
-        
+
         if (selectedNodes.length === 0) {
             selectionInfo.textContent = 'No dates selected';
         } else if (selectedNodes.length === 1) {
@@ -1490,7 +1505,7 @@ export class UIManager implements IUIManager {
             const level = node.dataset.level;
             const value = node.dataset.value;
             const label = node.querySelector('.tree-label')?.textContent || '';
-            
+
             selectionInfo.textContent = `Selected: ${label} (${level})`;
         } else {
             selectionInfo.textContent = `${selectedNodes.length} items selected`;
@@ -1530,7 +1545,7 @@ export class UIManager implements IUIManager {
 
             const label = document.createElement('label');
             label.textContent = `${level.displayName}:`;
-            
+
             const input = document.createElement('input');
             input.type = 'number';
             input.value = level.value.toString();

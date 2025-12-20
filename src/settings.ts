@@ -93,6 +93,7 @@ class DateSlicerSettings extends FormattingSettingsCard {
         name: "defaultRange",
         displayName: "Default Range",
         items: [
+            { displayName: "Last Day", value: "lastday" },
             { displayName: "Last 2 Days", value: "last2days" },
             { displayName: "Last 7 Days", value: "last7days" },
             { displayName: "Last 30 Days", value: "last30days" },
@@ -148,6 +149,57 @@ class DateSlicerSettings extends FormattingSettingsCard {
         }
     });
 
+    // Dropdown Settings
+    rangeSelectorFontSize = new formattingSettings.NumUpDown({
+        name: "rangeSelectorFontSize",
+        displayName: "Dropdown Font Size",
+        value: 10
+    });
+    rangeSelectorFontFamily = new formattingSettings.FontPicker({
+        name: "rangeSelectorFontFamily",
+        displayName: "Dropdown Font Family",
+        value: "Segoe UI, wf_segoe-ui_normal, helvetica, arial, sans-serif"
+    });
+    rangeSelectorFontColor = new formattingSettings.ColorPicker({
+        name: "rangeSelectorFontColor",
+        displayName: "Dropdown Font Color",
+        value: { value: "#333333" }
+    });
+
+    // Hierarchy Settings
+    hierarchyFontSize = new formattingSettings.NumUpDown({
+        name: "hierarchyFontSize",
+        displayName: "Hierarchy Font Size",
+        value: 10
+    });
+    hierarchyFontFamily = new formattingSettings.FontPicker({
+        name: "hierarchyFontFamily",
+        displayName: "Hierarchy Font Family",
+        value: "Segoe UI, wf_segoe-ui_normal, helvetica, arial, sans-serif"
+    });
+    hierarchyFontColor = new formattingSettings.ColorPicker({
+        name: "hierarchyFontColor",
+        displayName: "Hierarchy Font Color",
+        value: { value: "#333333" }
+    });
+
+    // Buttons Settings
+    buttonsFontSize = new formattingSettings.NumUpDown({
+        name: "buttonsFontSize",
+        displayName: "Buttons Font Size",
+        value: 10
+    });
+    buttonsFontFamily = new formattingSettings.FontPicker({
+        name: "buttonsFontFamily",
+        displayName: "Buttons Font Family",
+        value: "Segoe UI, wf_segoe-ui_normal, helvetica, arial, sans-serif"
+    });
+    buttonsFontColor = new formattingSettings.ColorPicker({
+        name: "buttonsFontColor",
+        displayName: "Buttons Font Color",
+        value: { value: "#ffffff" }
+    });
+
     name: string = "dateSlicer";
     displayName: string = "Date Slicer";
     slices: Array<FormattingSettingsSlice> = [
@@ -159,7 +211,16 @@ class DateSlicerSettings extends FormattingSettingsCard {
         this.debugMode,
         this.primaryColor,
         this.secondaryColor,
-        this.fontSize
+        this.fontSize,
+        this.rangeSelectorFontSize,
+        this.rangeSelectorFontFamily,
+        this.rangeSelectorFontColor,
+        this.hierarchyFontSize,
+        this.hierarchyFontFamily,
+        this.hierarchyFontColor,
+        this.buttonsFontSize,
+        this.buttonsFontFamily,
+        this.buttonsFontColor
     ];
 
     /**
@@ -171,7 +232,7 @@ class DateSlicerSettings extends FormattingSettingsCard {
         this.hierarchyFormat.visible = isHierarchyMode;
         this.allowMultipleSelection.visible = isHierarchyMode;
         this.hierarchySortOrder.visible = isHierarchyMode;
-        
+
         // Show default range only when range mode is selected
         const isRangeMode = this.selectionMode.value.value === "range";
         this.defaultRange.visible = isRangeMode;
@@ -187,7 +248,7 @@ export class VisualFormattingSettingsModel extends FormattingSettingsModel {
     dateSlicer = new DateSlicerSettings();
 
     cards = [this.dateSlicer];
-    
+
     /**
      * Debug method to log current settings values
      */
@@ -208,6 +269,7 @@ export class VisualFormattingSettingsModel extends FormattingSettingsModel {
  * Enum for predefined date ranges
  */
 export enum DateRangeType {
+    LastDay = "lastday",
     Last2Days = "last2days",
     Last7Days = "last7days",
     Last30Days = "last30days",

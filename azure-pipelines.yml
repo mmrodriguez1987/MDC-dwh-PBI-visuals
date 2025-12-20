@@ -1,0 +1,75 @@
+# ============================================
+# Azure DevOps Pipeline (Ubuntu, simple)
+# Build & package a Power BI custom visual on every push to master
+# Publishes the .pbiviz as an artifact
+# ============================================
+
+trigger:
+  branches:
+    include:
+      - master
+
+pool:
+  vmImage: "ubuntu-latest"
+
+stages:
+  - stage: Build
+    displayName: Build & Package PBIVIZ
+    jobs:
+      - job: build_visual
+        displayName: Build PBIVIZ
+        steps:
+          # 0) Checkout with persistence for git operations
+          - checkout: self
+            persistCredentials: true
+            fetchDepth: 0 # Needed for git log in release script
+
+          # 1) Node 18
+          - task: NodeTool@0
+            displayName: "Use Node 18"
+            inputs:
+              versionSpec: "18.x"
+
+          # 2) Install deps (clean & reproducible)
+          - script: |
+              npm ci
+            displayName: "Install dependencies (npm ci)"
+
+          # 3) Linting
+          - script: |
+              npm run lint
+            displayName: "Run Linting"
+
+          # 4) Configure Git for Version Bump
+          - script: |
+              git config --global user.email "azure-pipelines@miamidade.gov"
+              git config --global user.name "Azure Pipelines"
+            displayName: "Configure Git User"
+
+          # 5) Release Script (Version Bump, Changelog, Package)
+          - script: |
+              npm run release
+            displayName: "Run Release Script (Version, Changelog, Package)"
+
+          # 6) Push Changes Back to Repo (Versioning & Changelog)
+          - script: |
+              git add pbiviz.json package.json README.md
+              git commit -m "chore: automated version bump [skip ci]" || echo "No changes to commit"
+              git push origin HEAD:master
+            displayName: "Push Version Updates to Repo"
+            condition: succeeded()
+
+          # 7) Publish artifact
+          - task: CopyFiles@2
+            displayName: "Stage artifact"
+            inputs:
+              SourceFolder: "dist"
+              Contents: "**/*.pbiviz"
+              TargetFolder: "$(Build.ArtifactStagingDirectory)"
+
+          - task: PublishBuildArtifacts@1
+            displayName: "Publish Artifact"
+            inputs:
+              PathtoPublish: "$(Build.ArtifactStagingDirectory)"
+              ArtifactName: "pbiviz-artifact"
+              publishLocation: "Container"
